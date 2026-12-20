@@ -137,9 +137,11 @@ unraid/            Unraid-Docker-Vorlage
 1. ✅ Grundgerüst, Benutzer/PIN, Verlauf, Wetter, Countdowns, Geburtstage, Spruch, Unraid/Docker
 2. ✅ To-Dos (Zuweisung, Fälligkeit, Filter pro Gerät), Pinnwand (Farben, Ablaufdatum)
 3. ✅ Fronius-Livewerte (Erzeugung, Akku, Haus, Einspeisung), Tageswerte, PV-Überschuss-Hinweis
-   ✅ Zusatz: Schule (Schulmanager: Hausaufgaben, Schulaufgaben) – auf Unraid mit echtem Zugang noch zu prüfen
-4. ✅ TimeTree (nur lesen, 14 Tage, Serien inkl. Ausnahmen), Bring! (anzeigen/abhaken/hinzufügen, Autor im Verlauf), Müllabfuhr (ICS, Vorabend-Hinweis) – auf Unraid mit echten Zugängen noch zu prüfen
+   ✅ Zusatz: Schule (Schulmanager: Hausaufgaben, Schulaufgaben)
+4. ✅ TimeTree (nur lesen, 14 Tage, Serien inkl. Ausnahmen), Bring! (anzeigen/abhaken/hinzufügen, Autor im Verlauf), Müllabfuhr (ICS, Vorabend-Hinweis, kombinierte Termine wie „Restmüll/Biotonne“ werden aufgeteilt)
 5. ✅ Nachtmodus (pro Gerät, gedimmte Uhr mit Wetter/Terminen/Müll, Einbrennschutz), Geräte-Einstellungen ohne Login (⚙︎), Fotos-Diashow „An diesem Tag“ aus dem Synology-Fotoordner (sonst Zufall, ohne Ordner unsichtbar)
+   ✅ Auf Unraid mit echten Zugängen in Betrieb (12/2026): Wetter, TimeTree, Bring!, Müllabfuhr (Abo-Link Landkreis Nürnberger Land), Schulmanager, Fotos; Fronius noch einzurichten
+   ✅ Danach: dunkle Kacheln im hellen Modus, gleitende Anmeldung, eigene Ansicht pro Benutzer, früher Neuversuch nach Ladefehlern
 6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude
