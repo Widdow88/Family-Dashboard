@@ -84,6 +84,9 @@ Bring!. Wer es war, steht im Dashboard-Verlauf (Bring! selbst sieht nur das eine
 Kalender-Abo an. Den Link bei „Müllabfuhr: Kalender“ eintragen – oder die Datei als `abfall.ics` in
 `/mnt/user/appdata/family-dashboard/` legen und dort nur `abfall.ics` eintragen. Ab 12 Uhr am Vortag
 erscheint „Heute Abend rausstellen: …“.
+Kombinierte Termine wie „Restmüll/Biotonne“ (z. B. Landkreis Nürnberger Land) werden in einzelne Tonnen
+aufgeteilt. Beim Abfuhrkalender Nürnberger Land: Gemeinde, Ort, Straße (ggf. Hausnummer) wählen, dann
+mit Rechtsklick auf „Termine in meinen Kalender importieren“ die Link-Adresse kopieren.
 
 **Schule (Schulmanager Online):** In der Unraid-Vorlage E-Mail und Passwort des **Eltern-Zugangs**
 eintragen und bei „Schulmanager: Kinder“ den Vornamen des Kindes. Die Kachel zeigt die Hausaufgaben

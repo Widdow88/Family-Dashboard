@@ -37,6 +37,19 @@ export function binType(summary: string): BinType {
   return TYPES.find(([re]) => re.test(summary))?.[1] ?? 'other';
 }
 
+/**
+ * Kombinierte Termine wie „Restmüll/Biotonne“ oder „Papier/gelber Sack“ (Landkreis Nürnberger Land)
+ * in einzelne Tonnen aufteilen. Nur wenn jeder Teil eine andere bekannte Tonne ist –
+ * „Papier/Pappe“ bleibt also eine Abholung.
+ */
+export function splitBins(label: string): string[] {
+  const parts = label.split(/\s*(?:\/|\+|,|&|\bund\b)\s*/).filter(Boolean);
+  if (parts.length < 2) return [label];
+  const types = parts.map(binType);
+  if (types.includes('other') || new Set(types).size !== types.length) return [label];
+  return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+}
+
 /** Wie weit vorausgeschaut wird (manche Tonnen kommen nur alle 4 Wochen). */
 const LOOKAHEAD_DAYS = 70;
 /** Ab dieser Uhrzeit am Vortag erscheint „heute Abend rausstellen“. */
@@ -58,10 +71,12 @@ export function buildWaste(icsText: string, timeZone: string, now: Date): WasteD
   const seen = new Set<string>();
   for (const e of events) {
     const label = e.summary.replace(/\s+/g, ' ').trim() || 'Abholung';
-    const key = `${e.date}|${label}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    pickups.push({ date: e.date, days: daysBetween(today, e.date), type: binType(label), label });
+    for (const part of splitBins(label)) {
+      const key = `${e.date}|${part}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pickups.push({ date: e.date, days: daysBetween(today, e.date), type: binType(part), label: part });
+    }
   }
 
   // Nächster Termin je Tonne (Typ + Bezeichnung, damit z. B. „Papier“ und „Papier (Verein)“ getrennt bleiben)
