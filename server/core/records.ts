@@ -19,15 +19,30 @@ export interface RecordMeta {
   updatedBy: PersonRef | null;
 }
 
-/** SELECT-Teil, der Autor-Infos zu einer Tabelle (Alias t) dazuholt. */
-export function selectWithAuthors(table: string, extra = ''): string {
+/**
+ * SELECT-Teil, der Autor-Infos zu einer Tabelle (Alias t) dazuholt.
+ * `people` holt weitere Personen-Spalten dazu, z. B. { assignee: 'assignee_id' }
+ * → assignee_name / assignee_color.
+ */
+export function selectWithAuthors(table: string, extra = '', people: Record<string, string> = {}): string {
+  const entries = Object.entries(people);
+  const columns = entries.map(([alias]) => `, p_${alias}.name AS ${alias}_name, p_${alias}.color AS ${alias}_color`).join('');
+  const joins = entries.map(([alias, column]) => `LEFT JOIN users p_${alias} ON p_${alias}.id = t.${column}`).join('\n    ');
   return `SELECT t.*,
       cu.name AS created_by_name, cu.color AS created_by_color,
-      uu.name AS updated_by_name, uu.color AS updated_by_color
+      uu.name AS updated_by_name, uu.color AS updated_by_color${columns}
     FROM ${table} t
     LEFT JOIN users cu ON cu.id = t.created_by
     LEFT JOIN users uu ON uu.id = t.updated_by
+    ${joins}
     ${extra}`;
+}
+
+/** Person aus den Spalten <prefix>_name / <prefix>_color und der ID-Spalte. */
+export function readPerson(row: Record<string, unknown>, idColumn: string, prefix: string): PersonRef | null {
+  const id = row[idColumn];
+  const name = row[`${prefix}_name`];
+  return id != null && name != null ? { id: Number(id), name: String(name), color: String(row[`${prefix}_color`]) } : null;
 }
 
 export function readMeta(row: Record<string, unknown>): RecordMeta {

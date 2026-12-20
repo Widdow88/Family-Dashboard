@@ -129,7 +129,7 @@ unraid/            Unraid-Docker-Vorlage
 
 ### Stand der Etappen
 1. ✅ Grundgerüst, Benutzer/PIN, Verlauf, Wetter, Countdowns, Geburtstage, Spruch, Unraid/Docker
-2. ⬜ To-Dos, Pinnwand
+2. ✅ To-Dos (Zuweisung, Fälligkeit, Filter pro Gerät), Pinnwand (Farben, Ablaufdatum)
 3. ⬜ Fronius, Strompreis, „Jetzt lohnt sich …“
 4. ⬜ Bring!, Müllabfuhr (ICS), TimeTree
 5. ⬜ Fotos, Nachtmodus, E-Auto

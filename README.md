@@ -3,9 +3,12 @@
 Ein Dashboard für die ganze Familie, das zuhause auf dem Unraid-Server läuft und im Heimnetz
 von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und dunkel.
 
-**Stand (Etappe 1):** Wetter, Countdowns, Geburtstage, Spruch des Tages, Familienmitglieder mit PIN
-und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module (Termine, Einkaufsliste, To-Dos,
-PV-Anlage, Strompreis, Müllabfuhr, Fotos, Pinnwand) folgen – siehe `CLAUDE.md`.
+**Stand (Etappe 2):** Wetter, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
+Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module
+(Termine, Einkaufsliste, PV-Anlage, Strompreis, Müllabfuhr, Fotos) folgen – siehe `CLAUDE.md`.
+
+**Tipp To-Dos:** Der Personen-Filter wird pro Gerät gemerkt. Auf Lenas iPad einmal „Lena“ antippen –
+dann sieht sie dort ihre eigenen und die allgemeinen Aufgaben, das Wand-Tablet bleibt auf „Alle“.
 
 ## Installation auf Unraid
 

@@ -99,3 +99,36 @@ export interface AuditEntry {
   action: 'create' | 'update' | 'delete' | 'login' | 'logout';
   summary: string;
 }
+
+export interface Todo {
+  id: number;
+  title: string;
+  note: string | null;
+  assignee: PersonRef | null;
+  dueDate: string | null;
+  dueInDays: number | null;
+  doneAt: string | null;
+  doneBy: PersonRef | null;
+  meta: RecordMeta;
+}
+
+export interface TodosData {
+  today: string;
+  open: Todo[];
+  done: Todo[];
+}
+
+export type NoteColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+
+export interface Note {
+  id: number;
+  text: string;
+  color: NoteColor;
+  expiresOn: string | null;
+  meta: RecordMeta;
+}
+
+export interface NotesData {
+  today: string;
+  notes: Note[];
+}

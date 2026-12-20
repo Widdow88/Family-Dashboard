@@ -55,3 +55,27 @@ export function greeting(date: Date): string {
   if (h < 22) return 'Guten Abend';
   return 'Gute Nacht';
 }
+
+/** Heutiges Datum (Gerätezeit) als 'YYYY-MM-DD'. */
+export const todayIso = () => toIsoDate(new Date());
+
+export function addDays(iso: string, days: number): string {
+  const d = parseDate(iso);
+  d.setDate(d.getDate() + days);
+  return toIsoDate(d);
+}
+
+/** Nächster Samstag (heute, wenn heute Samstag ist). */
+export function nextSaturday(iso: string): string {
+  const day = parseDate(iso).getDay(); // 0 = Sonntag
+  return addDays(iso, (6 - day + 7) % 7);
+}
+
+/** Fälligkeit kurz: „Heute“, „Morgen“, „Fr, 27. Dez.“, „Überfällig (gestern)“ */
+export function dueLabel(dueDate: string, dueInDays: number): string {
+  if (dueInDays < 0) return `Überfällig · ${dueInDays === -1 ? 'gestern' : `seit ${-dueInDays} Tagen`}`;
+  if (dueInDays === 0) return 'Heute';
+  if (dueInDays === 1) return 'Morgen';
+  if (dueInDays < 7) return formatWeekday(dueDate);
+  return `${formatWeekdayShort(dueDate)}, ${formatDayMonth(dueDate)}`;
+}

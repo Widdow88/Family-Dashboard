@@ -93,3 +93,67 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
     </label>
   );
 }
+
+/** Mehrzeiliges Textfeld über die volle Breite einer Gruppe. */
+export function TextArea({
+  value,
+  onInput,
+  placeholder,
+  maxLength,
+  rows = 4,
+  autoFocus,
+}: {
+  value: string;
+  onInput: (value: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  rows?: number;
+  autoFocus?: boolean;
+}) {
+  return (
+    <div class="row textarea-row">
+      <textarea
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        rows={rows}
+        autoFocus={autoFocus}
+        onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
+      />
+    </div>
+  );
+}
+
+/** Auswahl einer Person (oder niemand) als Avatar-Chips. */
+export function PersonPicker({
+  people,
+  value,
+  onChange,
+  noneLabel = 'Alle',
+}: {
+  people: { id: number; name: string; color: string }[];
+  value: number | null;
+  onChange: (id: number | null) => void;
+  noneLabel?: string;
+}) {
+  return (
+    <div class="chips" role="radiogroup">
+      <button type="button" role="radio" aria-checked={value === null} class={`chip${value === null ? ' active' : ''}`} onClick={() => onChange(null)}>
+        {noneLabel}
+      </button>
+      {people.map((p) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === p.id}
+          class={`chip${value === p.id ? ' active' : ''}`}
+          style={value === p.id ? { background: p.color, borderColor: p.color } : undefined}
+          onClick={() => onChange(p.id)}
+        >
+          <span class="chip-dot" style={{ background: value === p.id ? '#fff' : p.color }} />
+          {p.name}
+        </button>
+      ))}
+    </div>
+  );
+}

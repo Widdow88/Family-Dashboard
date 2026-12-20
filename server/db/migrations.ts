@@ -67,4 +67,33 @@ export const migrations: string[] = [
     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
   );
   `,
+
+  // 2: To-Dos und Familien-Pinnwand
+  `
+  CREATE TABLE todos (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    note TEXT,
+    assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    due_date TEXT,
+    done_at TEXT,
+    done_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE INDEX todos_open ON todos(done_at, due_date);
+
+  CREATE TABLE notes (
+    id INTEGER PRIMARY KEY,
+    text TEXT NOT NULL,
+    color TEXT NOT NULL,
+    expires_on TEXT,
+    created_at TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  `,
 ];
