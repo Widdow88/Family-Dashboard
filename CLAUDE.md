@@ -60,6 +60,26 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 - **Netzwerk:** Nur im Heimnetz erreichbar, kein Port-Forwarding ins Internet.
   Zugriff von unterwegs, wenn überhaupt, nur über VPN (z. B. WireGuard/Tailscale).
 
+## Benutzer & Änderungsprotokoll
+
+- **Ansehen ohne Login:** Das Dashboard ist im Heimnetz ohne Anmeldung lesbar (z. B. Wand-Tablet).
+- **Ändern nur angemeldet:** Wer etwas anlegt, ändert, abhakt oder löscht, muss angemeldet sein.
+- **Anmeldung:** Familienmitglied antippen + persönliche PIN (4–6 Ziffern, kindgerecht);
+  Gerät bleibt angemeldet (z. B. 90 Tage), Abmelden jederzeit möglich.
+  PINs nur gehasht speichern (`node:crypto` scrypt), Fehlversuche begrenzen (Sperre nach mehreren Fehlversuchen).
+- **Rollen:**
+  - `admin` (Eltern): Benutzer anlegen/bearbeiten, PINs zurücksetzen, Einstellungen, alles bearbeiten.
+  - `member`: Inhalte bearbeiten (To-Dos, Pinnwand, Countdowns, Geburtstage, Einkaufsliste abhaken).
+- **Wer hat was geändert:**
+  - Jeder Datensatz speichert `created_by`, `created_at`, `updated_by`, `updated_at`;
+    die Kacheln zeigen das dezent an (z. B. „von Anna · gestern“).
+  - Zusätzlich eine Tabelle `audit_log` (wer, wann, Modul, Aktion, vorher/nachher) mit einer
+    Verlaufs-Ansicht im Dashboard.
+  - Änderungen an externen Diensten (z. B. Bring abhaken) laufen über ein gemeinsames Konto;
+    wer es war, steht deshalb nur in unserem `audit_log`.
+- Jedes Familienmitglied hat Name, Farbe und optional Avatar; die Farbe wird bei Zuweisungen
+  und Einträgen genutzt.
+
 ## Konfiguration & Geheimnisse
 
 - Alle Zugangsdaten und Hosts kommen aus `.env` (wird **nie** committet, steht in `.gitignore`).
