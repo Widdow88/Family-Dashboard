@@ -79,6 +79,9 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
   - Klare deutsche Texte, relative Zeitangaben („heute“, „morgen“, „in 3 Tagen“).
   - Auf Wand-Tablets aus 2–3 m Entfernung lesbar: große Zahlen, wenig Text pro Kachel.
 - **Layout:** Raster passt sich an (iPhone 1 Spalte, iPad 2–3, großer Bildschirm 4).
+  **Eigene Ansicht pro Benutzer** (Avatar → „Ansicht anpassen“): Reihenfolge per ↑/↓ und Kacheln ausblenden;
+  gespeichert beim Benutzer (`users.layout`), folgt ihm auf jedes angemeldete Gerät. Ohne Anmeldung (Wand-Tablet) Standardansicht.
+  Neue Module erscheinen hinten.
   Kopfzeile mit Begrüßung, Datum und Uhrzeit.
 
 ## Benutzer & Änderungsprotokoll
@@ -120,7 +123,7 @@ server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Strip
   modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
 web/src/           Oberfläche (Preact + Vite)
   tiles/           eine Kachel pro Modul; registrieren in App.tsx (TILES)
-  components/      iOS-Bausteine: Sheet, Tile, PinPad, Form (Group/Field/Toggle/Segmented)
+  components/      iOS-Bausteine: Sheet (per Portal in <body>), Tile, PinPad, Form (Group/Field/Toggle/Segmented)
 test/              Vitest; externe APIs nur mit gespeicherten Beispielantworten (test/fixtures)
 unraid/            Unraid-Docker-Vorlage
 ```

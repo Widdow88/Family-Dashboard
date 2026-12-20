@@ -39,6 +39,36 @@ interface UserRow {
   pin_hash: string;
   failed_attempts: number;
   locked_until: string | null;
+  layout: string | null;
+}
+
+/** Eigene Ansicht: Reihenfolge der Kacheln und ausgeblendete Kacheln (Modul-IDs). */
+export interface Layout {
+  order: string[];
+  hidden: string[];
+}
+
+const MODULE_ID = /^[a-z0-9-]{1,40}$/;
+
+function parseLayout(raw: string | null): Layout | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Layout;
+    return Array.isArray(v.order) && Array.isArray(v.hidden) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function validLayout(body: unknown): Layout {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const list = (v: unknown) => {
+    if (!Array.isArray(v) || v.length > 50 || !v.every((x) => typeof x === 'string' && MODULE_ID.test(x))) {
+      throw badRequest('Ungültige Ansicht.');
+    }
+    return [...new Set(v as string[])];
+  };
+  return { order: list(b.order), hidden: list(b.hidden) };
 }
 
 function toPublic(row: UserRow): SessionUser {
@@ -143,7 +173,18 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     needsSetup: userCount() === 0,
     user: req.user,
     users: listUsers(),
+    // Eigene Ansicht des angemeldeten Benutzers (null = Standard)
+    layout: req.user ? parseLayout(userById(req.user.id)?.layout ?? null) : null,
   }));
+
+  // Eigene Ansicht speichern (null/leer = zurück zum Standard). Folgt dem Benutzer auf jedes Gerät.
+  app.put('/api/me/layout', async (req) => {
+    const user = requireUser(req);
+    const body = req.body as Record<string, unknown> | null;
+    const layout = body && body.reset === true ? null : validLayout(body);
+    db.prepare('UPDATE users SET layout = ? WHERE id = ?').run(layout ? JSON.stringify(layout) : null, user.id);
+    return { layout };
+  });
 
   // Ersteinrichtung: legt den ersten Admin an (nur, solange es noch niemanden gibt).
   app.post('/api/auth/setup', async (req, reply) => {

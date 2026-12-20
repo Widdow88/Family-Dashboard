@@ -320,7 +320,7 @@ button:disabled {
 }
 
 /* Heller Modus: heller Seitenhintergrund, dunkle Kacheln (Wunsch der Familie).
-   Blätter, die aus einer Kachel aufgehen, bleiben hell. */
+   Blätter werden in <body> gezeichnet und bleiben deshalb hell. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) .tile {
     --bg: #000000;
@@ -354,41 +354,6 @@ button:disabled {
     --note-pink: #4a1c2b;
     --note-purple: #32224b;
     color-scheme: dark;
-    color: var(--text);
-  }
-  :root:not([data-theme='dark']) .tile .sheet-backdrop {
-    --bg: #f2f2f7;
-    --card: #ffffff;
-    --card-2: #f2f2f7;
-    --text: #000000;
-    --text-2: rgba(60, 60, 67, 0.6);
-    --text-3: rgba(60, 60, 67, 0.3);
-    --separator: rgba(60, 60, 67, 0.18);
-    --fill: rgba(120, 120, 128, 0.12);
-    --fill-strong: rgba(120, 120, 128, 0.2);
-    --glass: rgba(242, 242, 247, 0.72);
-    --glass-card: rgba(255, 255, 255, 0.78);
-    --sheet-bg: #f2f2f7;
-    --sheet-card: #ffffff;
-    --sheet-card-2: #f2f2f7;
-    --sheet-glass: rgba(242, 242, 247, 0.72);
-    --backdrop: rgba(0, 0, 0, 0.35);
-    --segment-active: #ffffff;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.06);
-    --blue: #007aff;
-    --green: #34c759;
-    --orange: #ff9500;
-    --red: #ff3b30;
-    --pink: #ff2d55;
-    --purple: #af52de;
-    --teal: #30b0c7;
-    --yellow: #ffcc00;
-    --note-yellow: #fff3b0;
-    --note-green: #d4f4dc;
-    --note-blue: #d5e9ff;
-    --note-pink: #ffdbe5;
-    --note-purple: #e9dcff;
-    color-scheme: light;
     color: var(--text);
   }
 }
@@ -428,41 +393,6 @@ button:disabled {
   color: var(--text);
 }
 
-:root[data-theme='light'] .tile .sheet-backdrop {
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --card-2: #f2f2f7;
-  --text: #000000;
-  --text-2: rgba(60, 60, 67, 0.6);
-  --text-3: rgba(60, 60, 67, 0.3);
-  --separator: rgba(60, 60, 67, 0.18);
-  --fill: rgba(120, 120, 128, 0.12);
-  --fill-strong: rgba(120, 120, 128, 0.2);
-  --glass: rgba(242, 242, 247, 0.72);
-  --glass-card: rgba(255, 255, 255, 0.78);
-  --sheet-bg: #f2f2f7;
-  --sheet-card: #ffffff;
-  --sheet-card-2: #f2f2f7;
-  --sheet-glass: rgba(242, 242, 247, 0.72);
-  --backdrop: rgba(0, 0, 0, 0.35);
-  --segment-active: #ffffff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.06);
-  --blue: #007aff;
-  --green: #34c759;
-  --orange: #ff9500;
-  --red: #ff3b30;
-  --pink: #ff2d55;
-  --purple: #af52de;
-  --teal: #30b0c7;
-  --yellow: #ffcc00;
-  --note-yellow: #fff3b0;
-  --note-green: #d4f4dc;
-  --note-blue: #d5e9ff;
-  --note-pink: #ffdbe5;
-  --note-purple: #e9dcff;
-  color-scheme: light;
-  color: var(--text);
-}
 
 .tile-wide {
   grid-column: span 2;
@@ -2015,4 +1945,39 @@ button:disabled {
   margin: 0;
   font-size: 0.8rem;
   color: #3a3a3c;
+}
+
+/* Ansicht anpassen */
+
+.layout-row {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+
+.layout-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-hidden .layout-title {
+  color: var(--text-3);
+}
+
+.layout-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.layout-actions .icon-button {
+  font-size: 1.05rem;
+  color: var(--blue);
+}
+
+.layout-actions .icon-button:disabled {
+  color: var(--text-3);
 }

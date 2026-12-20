@@ -50,6 +50,10 @@ Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche 
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
 
+**Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
+Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
+Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.
+
 **Nachtmodus (pro Gerät):** Auf dem Wand-Tablet oben rechts auf ⚙︎ tippen → „Nachts dimmen“ einschalten
 und Uhrzeiten wählen (Standard 22:00–06:30). Nachts zeigt das Tablet dann nur eine gedimmte Uhr mit Wetter,
 den nächsten Terminen und dem Müll-Hinweis; Antippen weckt das Dashboard für 2 Minuten. Die Helligkeit des

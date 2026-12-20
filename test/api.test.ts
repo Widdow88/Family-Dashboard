@@ -181,3 +181,30 @@ describe('Angemeldet bleiben', () => {
     expect(String((await state(cookie)).headers['set-cookie'])).toContain('Max-Age=');
   });
 });
+
+describe('Eigene Ansicht pro Benutzer', () => {
+  const state = (cookie?: string) => t.app.inject({ method: 'GET', url: '/api/auth/state', headers: cookie ? { cookie } : {} });
+  const put = (cookie: string | undefined, payload: unknown) =>
+    t.app.inject({ method: 'PUT', url: '/api/me/layout', headers: cookie ? { cookie } : {}, payload: payload as object });
+
+  it('speichert Reihenfolge und ausgeblendete Kacheln beim Benutzer', async () => {
+    t = await testApp();
+    const cookie = await setupAdmin();
+    expect((await state(cookie)).json().layout).toBeNull();
+    const res = await put(cookie, { order: ['todos', 'quote', 'todos'], hidden: ['quote'] });
+    expect(res.statusCode).toBe(200);
+    expect((await state(cookie)).json().layout).toEqual({ order: ['todos', 'quote'], hidden: ['quote'] });
+    // Ohne Anmeldung: Standardansicht
+    expect((await state()).json().layout).toBeNull();
+    await put(cookie, { reset: true });
+    expect((await state(cookie)).json().layout).toBeNull();
+  });
+
+  it('nur angemeldet und nur gültige Kachel-Namen', async () => {
+    t = await testApp();
+    const cookie = await setupAdmin();
+    expect((await put(undefined, { order: [], hidden: [] })).statusCode).toBe(401);
+    expect((await put(cookie, { order: ['<script>'], hidden: [] })).statusCode).toBe(400);
+    expect((await put(cookie, { order: 'todos', hidden: [] })).statusCode).toBe(400);
+  });
+});

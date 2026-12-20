@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 
 interface SheetProps {
   title: string;
@@ -30,7 +31,9 @@ export function Sheet({ title, onClose, action, closeLabel, children }: SheetPro
     };
   }, []);
 
-  return (
+  // Direkt in <body> zeichnen: Die Kopfzeile (Milchglas/backdrop-filter) und Kacheln würden
+  // „position: fixed“ sonst auf sich selbst beziehen und das Blatt abschneiden.
+  return createPortal(
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <header class="sheet-bar">
@@ -48,6 +51,7 @@ export function Sheet({ title, onClose, action, closeLabel, children }: SheetPro
         </header>
         <div class="sheet-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

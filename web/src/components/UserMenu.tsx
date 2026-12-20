@@ -3,11 +3,13 @@ import { useStore } from '../lib/store.tsx';
 import { Sheet } from './Sheet.tsx';
 import { Avatar } from './Avatar.tsx';
 import { Group } from './Form.tsx';
+import { LayoutSheet } from './LayoutSheet.tsx';
 
 /** Rechts oben: Avatar der angemeldeten Person bzw. „Anmelden“. */
 export function UserMenu() {
   const { auth, ensureLogin, logout } = useStore();
   const [open, setOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const user = auth.user;
 
   if (!user) {
@@ -31,6 +33,10 @@ export function UserMenu() {
       {open && (
         <Sheet title={user.name} onClose={() => setOpen(false)}>
           <Group>
+            <button type="button" class="row row-button" onClick={() => { setOpen(false); setLayoutOpen(true); }}>
+              <span>🧩 Ansicht anpassen</span>
+              <span class="chevron">›</span>
+            </button>
             <button type="button" class="row row-button" onClick={() => go('#/verlauf')}>
               <span>🕘 Verlauf</span>
               <span class="chevron">›</span>
@@ -47,6 +53,7 @@ export function UserMenu() {
           </Group>
         </Sheet>
       )}
+      {layoutOpen && <LayoutSheet onClose={() => setLayoutOpen(false)} />}
     </>
   );
 }

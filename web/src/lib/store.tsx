@@ -2,11 +2,14 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api } from './api.ts';
 import type { ModuleState, User } from './types.ts';
+import { visibleTiles, type Layout } from './layout.ts';
 
 interface AuthState {
   needsSetup: boolean;
   user: User | null;
   users: User[];
+  /** Eigene Ansicht des angemeldeten Benutzers (null = Standard) */
+  layout: Layout | null;
 }
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -16,7 +19,11 @@ interface Store {
   online: boolean;
   auth: AuthState;
   modules: Record<string, ModuleState>;
+  /** Sichtbare Kacheln in der Reihenfolge des angemeldeten Benutzers */
   order: string[];
+  /** Alle Kacheln in der Standard-Reihenfolge */
+  defaultOrder: string[];
+  saveLayout: (layout: Layout | null) => Promise<void>;
   reloadAuth: () => Promise<void>;
   reloadModule: (id: string) => Promise<void>;
   /** Stellt sicher, dass jemand angemeldet ist (öffnet sonst die Anmeldung). */
@@ -49,7 +56,7 @@ function applyTheme(theme: Theme) {
 export function StoreProvider({ children }: { children: ComponentChildren }) {
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
-  const [auth, setAuth] = useState<AuthState>({ needsSetup: false, user: null, users: [] });
+  const [auth, setAuth] = useState<AuthState>({ needsSetup: false, user: null, users: [], layout: null });
   const [modules, setModules] = useState<Record<string, ModuleState>>({});
   const [order, setOrder] = useState<string[]>([]);
   const [loginRequested, setLoginRequested] = useState(false);
@@ -127,13 +134,27 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
   const finishLogin = useCallback(
     (user: User | null) => {
       setLoginRequested(false);
-      if (user) setAuth((prev) => ({ ...prev, user, needsSetup: false }));
+      if (user) {
+        setAuth((prev) => ({ ...prev, user, needsSetup: false }));
+        // Eigene Ansicht des Benutzers nachladen
+        void reloadAuth().catch(() => {});
+      }
       const waiters = loginWaiters.current;
       loginWaiters.current = [];
       waiters.forEach((resolve) => resolve(user));
     },
-    [],
+    [reloadAuth],
   );
+
+  const saveLayout = useCallback(
+    async (layout: Layout | null) => {
+      await api.put('/api/me/layout', layout ?? { reset: true });
+      await reloadAuth();
+    },
+    [reloadAuth],
+  );
+
+  const visible = useMemo(() => visibleTiles(order, auth.layout), [order, auth.layout]);
 
   const logout = useCallback(async () => {
     await api.post('/api/auth/logout');
@@ -146,7 +167,9 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
       online,
       auth,
       modules,
-      order,
+      order: visible,
+      defaultOrder: order,
+      saveLayout,
       reloadAuth,
       reloadModule,
       ensureLogin,
@@ -156,7 +179,7 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
       theme,
       setTheme,
     }),
-    [ready, online, auth, modules, order, reloadAuth, reloadModule, ensureLogin, loginRequested, finishLogin, logout, theme, setTheme],
+    [ready, online, auth, modules, visible, order, saveLayout, reloadAuth, reloadModule, ensureLogin, loginRequested, finishLogin, logout, theme, setTheme],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

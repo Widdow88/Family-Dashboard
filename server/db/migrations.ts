@@ -120,4 +120,9 @@ export const migrations: string[] = [
     added_by INTEGER REFERENCES users(id) ON DELETE SET NULL
   );
   `,
+
+  // 5: Eigene Ansicht pro Benutzer (Reihenfolge und ausgeblendete Kacheln, JSON)
+  `
+  ALTER TABLE users ADD COLUMN layout TEXT;
+  `,
 ];
