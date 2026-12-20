@@ -1,0 +1,96 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import type { Config } from './config.ts';
+import type { Db } from './db/database.ts';
+import { AuditLog } from './core/audit.ts';
+import { EventHub } from './core/events.ts';
+import { ModuleRegistry, type DashboardModule } from './core/module.ts';
+import { notFound } from './core/http.ts';
+import { registerAuth } from './auth/auth.ts';
+import { allModules } from './modules/index.ts';
+
+export interface AppOptions {
+  config: Config;
+  db: Db;
+  now?: () => Date;
+  modules?: DashboardModule<any>[];
+  logger?: FastifyServerOptions['logger'];
+}
+
+export interface App {
+  app: FastifyInstance;
+  registry: ModuleRegistry;
+  events: EventHub;
+}
+
+const WEB_ROOT = fileURLToPath(new URL('../dist/web/', import.meta.url));
+
+export async function buildApp(opts: AppOptions): Promise<App> {
+  const now = opts.now ?? (() => new Date());
+  const { config, db } = opts;
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
+  const events = new EventHub();
+  const audit = new AuditLog(db, now);
+  const registry = new ModuleRegistry({ config, db, audit, now }, events, app.log);
+
+  app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
+    const status = err.statusCode ?? 500;
+    if (status >= 500) {
+      req.log.error({ err }, 'Unerwarteter Fehler');
+      return reply.code(500).send({ error: 'Interner Fehler. Bitte später erneut versuchen.' });
+    }
+    const message = err.validation ? 'Ungültige Eingabe.' : err.message;
+    return reply.code(status).send({ error: message });
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'same-origin');
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+  });
+
+  registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays });
+
+  for (const module of opts.modules ?? allModules) {
+    const ctx = registry.register(module);
+    if (ctx && module.routes) module.routes(app, ctx);
+  }
+
+  app.get('/api/health', async () => ({ ok: true }));
+
+  app.get('/api/dashboard', async () => ({
+    timeZone: config.timeZone,
+    modules: registry.all(),
+  }));
+
+  app.get('/api/modules/:id', async (req) => {
+    const state = registry.get((req.params as { id: string }).id);
+    if (!state) throw notFound('Modul');
+    return state;
+  });
+
+  // Live-Updates: die Oberfläche lädt eine Kachel neu, sobald ihr Modul sich meldet.
+  app.get('/api/events', (req, reply) => {
+    reply.hijack();
+    events.add(reply.raw);
+  });
+
+  if (existsSync(WEB_ROOT)) {
+    await app.register(fastifyStatic, {
+      root: WEB_ROOT,
+      setHeaders: (reply, path) => {
+        // Gebaute Dateien mit Hash im Namen dürfen lange gecacht werden, index.html nie.
+        reply.header('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+  }
+
+  app.addHook('onClose', async () => {
+    registry.stop();
+    events.close();
+  });
+
+  return { app, registry, events };
+}

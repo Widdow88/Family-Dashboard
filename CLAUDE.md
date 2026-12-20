@@ -60,6 +60,25 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 - **Netzwerk:** Nur im Heimnetz erreichbar, kein Port-Forwarding ins Internet.
   Zugriff von unterwegs, wenn überhaupt, nur über VPN (z. B. WireGuard/Tailscale).
 
+## Design & Bedienung
+
+Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedienung hat Vorrang vor Funktionsfülle.
+
+- **Look:** Systemschrift (`-apple-system`/SF Pro), Kacheln als Karten mit großen Rundungen,
+  iOS-Hintergrundgrau bzw. Schwarz im Dunkelmodus, Milchglas (`backdrop-filter`) für Kopfzeile und Blätter,
+  iOS-Systemfarben (Blau als Akzent, Grün/Orange/Rot für Status). Emojis als Wetter-/Ereignis-Symbole.
+- **Dunkelmodus:** folgt dem Gerät, manuell umschaltbar.
+- **Bedienung:**
+  - Wenige, klare Schritte: Eintrag antippen → Blatt fährt von unten hoch → „Sichern“ oder „Löschen“.
+  - Hinzufügen über ein „+“ in der Kachel. Wer nicht angemeldet ist, wird dabei zuerst nach der
+    Anmeldung gefragt und landet danach direkt wieder im Formular.
+  - Anmeldung wie am iPhone: Person antippen, PIN auf großem Ziffernblock eingeben.
+  - Tippflächen mindestens 44 × 44 pt; nichts nur per Wischgeste oder Hover erreichbar.
+  - Klare deutsche Texte, relative Zeitangaben („heute“, „morgen“, „in 3 Tagen“).
+  - Auf Wand-Tablets aus 2–3 m Entfernung lesbar: große Zahlen, wenig Text pro Kachel.
+- **Layout:** Raster passt sich an (iPhone 1 Spalte, iPad 2–3, großer Bildschirm 4).
+  Kopfzeile mit Begrüßung, Datum und Uhrzeit.
+
 ## Benutzer & Änderungsprotokoll
 
 - **Ansehen ohne Login:** Das Dashboard ist im Heimnetz ohne Anmeldung lesbar (z. B. Wand-Tablet).
