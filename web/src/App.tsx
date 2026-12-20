@@ -9,12 +9,14 @@ import { BirthdaysTile } from './tiles/BirthdaysTile.tsx';
 import { QuoteTile } from './tiles/QuoteTile.tsx';
 import { TodosTile } from './tiles/TodosTile.tsx';
 import { NotesTile } from './tiles/NotesTile.tsx';
+import { EnergyTile } from './tiles/EnergyTile.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { FamilyPage } from './pages/FamilyPage.tsx';
 
 /** Modul-ID → Kachel. Neue Module hier eintragen. */
 const TILES: Record<string, () => preact.JSX.Element> = {
   weather: WeatherTile,
+  energy: EnergyTile,
   todos: TodosTile,
   notes: NotesTile,
   countdowns: CountdownsTile,

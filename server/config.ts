@@ -14,6 +14,10 @@ export interface Config {
     longitude: number | null;
     locationName: string;
   };
+  energy: {
+    /** IP-Adresse oder Hostname des Fronius-Wechselrichters im Heimnetz. */
+    froniusHost: string;
+  };
   /** Für Unraid: Rechte, auf die der Prozess wechselt, wenn er als root startet. */
   puid: number | null;
   pgid: number | null;
@@ -66,6 +70,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       latitude: num(env.WEATHER_LAT),
       longitude: num(env.WEATHER_LON),
       locationName: env.WEATHER_LOCATION_NAME || '',
+    },
+    energy: {
+      froniusHost: (env.FRONIUS_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''),
     },
     puid: num(env.PUID),
     pgid: num(env.PGID),

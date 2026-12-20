@@ -1,0 +1,32 @@
+{
+  "Body": {
+    "Data": {
+      "Inverters": {
+        "1": { "Battery_Mode": "normal", "DT": 1, "E_Day": null, "E_Total": 8123456.7, "E_Year": null, "P": 2400.5, "SOC": 78.4 }
+      },
+      "SecondaryMeters": {},
+      "Site": {
+        "BackupMode": false,
+        "BatteryStandby": false,
+        "E_Day": null,
+        "E_Total": 8123456.7,
+        "E_Year": null,
+        "Meter_Location": "grid",
+        "Mode": "bidirectional",
+        "P_Akku": -1200.3,
+        "P_Grid": -650.2,
+        "P_Load": -1149.9,
+        "P_PV": 3000.4,
+        "rel_Autonomy": 100,
+        "rel_SelfConsumption": 78.3
+      },
+      "Smartloads": { "OhmpilotEcos": {}, "Ohmpilots": {} },
+      "Version": "12"
+    }
+  },
+  "Head": {
+    "RequestArguments": {},
+    "Status": { "Code": 0, "Reason": "", "UserMessage": "" },
+    "Timestamp": "2026-12-20T13:15:00+01:00"
+  }
+}

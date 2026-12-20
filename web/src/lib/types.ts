@@ -132,3 +132,9 @@ export interface NotesData {
   today: string;
   notes: Note[];
 }
+
+export interface EnergyData {
+  now: { pv: number; load: number; grid: number; battery: number; soc: number | null; hasBattery: boolean };
+  today: { pvKwh: number; loadKwh: number; exportKwh: number; importKwh: number; autarky: number | null };
+  hint: { icon: string; text: string } | null;
+}

@@ -889,6 +889,111 @@ button:disabled {
   color: var(--text-3);
 }
 
+/* Energie */
+
+.energy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.energy-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 0.85rem 0.8rem;
+  border-radius: 1rem;
+  background: var(--fill);
+  min-width: 0;
+}
+
+.energy-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.energy-value {
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-value small {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-2);
+  letter-spacing: 0;
+}
+
+.energy-sub {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+
+/* Farbige Kante statt farbiger Zahlen: Werte bleiben in Textfarbe gut lesbar. */
+.tone-pv {
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+.tone-battery {
+  box-shadow: inset 3px 0 0 var(--green);
+}
+.tone-load {
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.tone-export {
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.tone-import {
+  box-shadow: inset 3px 0 0 var(--red);
+}
+.tone-muted .energy-value {
+  color: var(--text-2);
+}
+
+.battery-bar {
+  display: block;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  overflow: hidden;
+  margin: 0.25rem 0 0.1rem;
+}
+
+.battery-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.6s ease;
+}
+
+.battery-fill.low {
+  background: var(--orange);
+}
+
+.energy-hint {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.8rem;
+  background: rgba(255, 149, 0, 0.14);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.energy-today {
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.energy-today strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* ---------- Blätter (Sheets) ---------- */
 
 .sheet-backdrop {

@@ -3,9 +3,9 @@
 Ein Dashboard für die ganze Familie, das zuhause auf dem Unraid-Server läuft und im Heimnetz
 von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und dunkel.
 
-**Stand (Etappe 2):** Wetter, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
+**Stand (Etappe 3):** Wetter, PV-Anlage mit Akku (Fronius), To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
 Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module
-(Termine, Einkaufsliste, PV-Anlage, Strompreis, Müllabfuhr, Fotos) folgen – siehe `CLAUDE.md`.
+(Termine aus TimeTree, Einkaufsliste aus Bring!, Müllabfuhr, Fotos) folgen – siehe `CLAUDE.md`.
 
 **Tipp To-Dos:** Der Personen-Filter wird pro Gerät gemerkt. Auf Lenas iPad einmal „Lena“ antippen –
 dann sieht sie dort ihre eigenen und die allgemeinen Aufgaben, das Wand-Tablet bleibt auf „Alle“.
@@ -43,6 +43,11 @@ dann sieht sie dort ihre eigenen und die allgemeinen Aufgaben, das Wand-Tablet b
 jeder Eintrag zeigt, wer ihn angelegt oder geändert hat, und unter **Verlauf** steht jede Änderung.
 
 ## Einstellungen
+
+**PV-Anlage:** In der Unraid-Vorlage bei „Fronius-Wechselrichter“ die IP-Adresse eintragen. Im
+Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche → Kommunikation →
+Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
+Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
 
 Alle Einstellungen sind Umgebungsvariablen – in der Unraid-Vorlage oder als Datei
 `/mnt/user/appdata/family-dashboard/.env`. Eine Übersicht steht in [`.env.example`](.env.example).

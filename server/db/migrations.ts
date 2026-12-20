@@ -96,4 +96,16 @@ export const migrations: string[] = [
     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
   );
   `,
+
+  // 3: Energie – Tageszähler, aus den Fronius-Livewerten aufsummiert
+  `
+  CREATE TABLE energy_days (
+    date TEXT PRIMARY KEY,
+    pv_wh REAL NOT NULL DEFAULT 0,
+    load_wh REAL NOT NULL DEFAULT 0,
+    import_wh REAL NOT NULL DEFAULT 0,
+    export_wh REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];

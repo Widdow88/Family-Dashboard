@@ -19,14 +19,14 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Termine | TimeTree (nur lesen) | **Kein eigener Kalender** – Termine kommen ausschließlich aus TimeTree. Offizielle API seit 12/2023 eingestellt; daher interne Web-API von TimeTree mit Login (E-Mail/Passwort aus `.env`), wie in TimeTree-Exporter. Austauschbarer Adapter (Fallback später ICS/CalDAV möglich). |
 | Einkaufsliste | Bring! | **Keine eigene Liste** – alles geht direkt in Bring!. Inoffizielle API der Bring!-App (wie `bring-api`, Basis der Home-Assistant-Integration), Login aus `.env`. Anzeigen, abhaken und hinzufügen; im Dashboard-Verlauf steht, wer es war. |
 | To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
-| PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | z. B. `http://<wechselrichter>/solar_api/v1/GetPowerFlowRealtimeData.fcgi`: PV-Leistung, Hausverbrauch, Netzbezug/-einspeisung, Speicher-Ladestand (SoC). Tageswerte/Verlauf als Diagramm. |
+| PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | `GetPowerFlowRealtimeData.fcgi` alle 10 s. **Im Mittelpunkt vier große Livewerte:** Erzeugung, Akku-Ladestand (lädt/entlädt), Hausverbrauch, Einspeisung bzw. Netzbezug. Klein darunter: heute erzeugt/eingespeist, Autarkie (selbst aufsummiert, da Gen24 kein E_Day liefert). Kein Verlaufsdiagramm, keine Kosten. |
 | E-Auto Ladestand | noch offen (Auto bestellt) | Modul als Platzhalter mit generischem Adapter-Interface anlegen, standardmäßig deaktiviert. |
 | Geburtstage | eigene Datenbank | Bewusst eigene Liste (Entscheidung der Familie), nicht aus TimeTree. Nächste Geburtstage mit Alter und „in X Tagen“. |
 | Wetter | Open-Meteo (kein API-Key) | Aktuell, stündlich, 5-Tage-Vorschau. Standort per `.env`. |
 | Countdowns | eigene Datenbank | Tage bis Urlaub oder anderen Terminen, zählt täglich runter. |
 | Spruch des Tages | lokale JSON-Liste | Witz, Spruch oder Familienmotto, pro Tag gleich (deterministisch nach Datum), familienfreundlich. |
 | Müllabfuhr | ICS-URL/Datei der Gemeinde | Welche Tonne als Nächstes rausmuss, Hervorhebung am Vorabend. |
-| Strompreis & Verbrauch | Tibber API oder aWATTar (dynamischer Preis) + Fronius-Smartmeter | Aktueller Preis, günstigste Stunden, Hinweis „jetzt waschen/laden lohnt sich“ (kombiniert mit PV-Überschuss). |
+| Strom-Hinweis | Fronius-Livewerte | Kein dynamischer Tarif (Festpreis), Kosten/Ersparnis sind der Familie nicht wichtig → keine Preise. Nur ein kurzer Hinweis bei viel PV-Überschuss („guter Zeitpunkt für Wäsche“). Zwei Tarife (Hausstrom + Wärmepumpe) in **Kaskadenschaltung**, WP hat eigenen Zähler, aber keinen Fronius-Smartmeter → Hausverbrauch enthält die Wärmepumpe. |
 | Fotos | lokaler Ordner (Volume) | Diashow mit Familienfotos. |
 | Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
 
@@ -35,6 +35,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 - Nachtmodus / gedimmte Ansicht für Wand-Tablets (zeitgesteuert)
 - Pro-Person-Ansicht (Filter auf eigene Termine/To-Dos)
 - Wochen-Essensplan, ÖPNV-Abfahrten
+- Wärmepumpen-Verbrauch separat anzeigen (bräuchte zweiten Fronius Smart Meter oder IR-Lesekopf am WP-Zähler)
 
 ## Architektur
 
@@ -130,7 +131,7 @@ unraid/            Unraid-Docker-Vorlage
 ### Stand der Etappen
 1. ✅ Grundgerüst, Benutzer/PIN, Verlauf, Wetter, Countdowns, Geburtstage, Spruch, Unraid/Docker
 2. ✅ To-Dos (Zuweisung, Fälligkeit, Filter pro Gerät), Pinnwand (Farben, Ablaufdatum)
-3. ⬜ Fronius, Strompreis, „Jetzt lohnt sich …“
+3. ✅ Fronius-Livewerte (Erzeugung, Akku, Haus, Einspeisung), Tageswerte, PV-Überschuss-Hinweis
 4. ⬜ Bring!, Müllabfuhr (ICS), TimeTree
 5. ⬜ Fotos, Nachtmodus, E-Auto
 
