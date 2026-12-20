@@ -16,12 +16,12 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 
 | Modul | Datenquelle | Hinweise |
 |---|---|---|
-| Termine | TimeTree | Keine offizielle öffentliche API mehr. Ansatz: inoffizieller Web-Login (Zugangsdaten in `.env`) bzw. Export nach ICS. Als austauschbaren Adapter bauen, damit später auch ICS/CalDAV möglich ist. |
-| Einkaufsliste | Bring! | Inoffizielle API (Login mit E-Mail/Passwort aus `.env`). Liste anzeigen, optional abhaken. |
+| Termine | TimeTree (nur lesen) | **Kein eigener Kalender** – Termine kommen ausschließlich aus TimeTree. Offizielle API seit 12/2023 eingestellt; daher interne Web-API von TimeTree mit Login (E-Mail/Passwort aus `.env`), wie in TimeTree-Exporter. Austauschbarer Adapter (Fallback später ICS/CalDAV möglich). |
+| Einkaufsliste | Bring! | **Keine eigene Liste** – alles geht direkt in Bring!. Inoffizielle API der Bring!-App (wie `bring-api`, Basis der Home-Assistant-Integration), Login aus `.env`. Anzeigen, abhaken und hinzufügen; im Dashboard-Verlauf steht, wer es war. |
 | To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
 | PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | z. B. `http://<wechselrichter>/solar_api/v1/GetPowerFlowRealtimeData.fcgi`: PV-Leistung, Hausverbrauch, Netzbezug/-einspeisung, Speicher-Ladestand (SoC). Tageswerte/Verlauf als Diagramm. |
 | E-Auto Ladestand | noch offen (Auto bestellt) | Modul als Platzhalter mit generischem Adapter-Interface anlegen, standardmäßig deaktiviert. |
-| Geburtstage | eigene Datenbank | Nächste Geburtstage mit Alter und „in X Tagen“. |
+| Geburtstage | eigene Datenbank | Bewusst eigene Liste (Entscheidung der Familie), nicht aus TimeTree. Nächste Geburtstage mit Alter und „in X Tagen“. |
 | Wetter | Open-Meteo (kein API-Key) | Aktuell, stündlich, 5-Tage-Vorschau. Standort per `.env`. |
 | Countdowns | eigene Datenbank | Tage bis Urlaub oder anderen Terminen, zählt täglich runter. |
 | Spruch des Tages | lokale JSON-Liste | Witz, Spruch oder Familienmotto, pro Tag gleich (deterministisch nach Datum), familienfreundlich. |
