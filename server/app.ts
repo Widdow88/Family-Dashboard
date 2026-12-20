@@ -11,6 +11,7 @@ import { ModuleRegistry, type DashboardModule } from './core/module.ts';
 import { notFound } from './core/http.ts';
 import { registerAuth } from './auth/auth.ts';
 import { allModules } from './modules/index.ts';
+import { registerNotifications, type Fetch } from './notifications/index.ts';
 
 export interface AppOptions {
   config: Config;
@@ -18,12 +19,16 @@ export interface AppOptions {
   now?: () => Date;
   modules?: DashboardModule<any>[];
   logger?: FastifyServerOptions['logger'];
+  /** Für Tests: Versand an ntfy abfangen */
+  notifyFetch?: Fetch;
 }
 
 export interface App {
   app: FastifyInstance;
   registry: ModuleRegistry;
   events: EventHub;
+  /** Erinnerungen jetzt prüfen und verschicken (läuft sonst jede Minute von selbst) */
+  notifyTick: () => Promise<void>;
 }
 
 const WEB_ROOT = fileURLToPath(new URL('../dist/web/', import.meta.url));
@@ -61,6 +66,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     if (ctx && module.routes) module.routes(app, ctx);
   }
 
+  const notify = registerNotifications(app, { db, config, registry, now, log: app.log, fetch: opts.notifyFetch });
+
   app.get('/api/health', async () => ({ ok: true }));
 
   app.get('/api/dashboard', async () => ({
@@ -95,5 +102,5 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     events.close();
   });
 
-  return { app, registry, events };
+  return { app, registry, events, notifyTick: notify.tick };
 }

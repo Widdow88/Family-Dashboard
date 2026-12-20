@@ -125,4 +125,21 @@ export const migrations: string[] = [
   `
   ALTER TABLE users ADD COLUMN layout TEXT;
   `,
+
+  // 6: Erinnerungen aufs Handy (ntfy): Einstellungen pro Benutzer und was schon verschickt wurde
+  `
+  CREATE TABLE notification_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    topic TEXT NOT NULL UNIQUE,
+    rules TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE notification_log (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    date TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, kind, date)
+  );
+  `,
 ];

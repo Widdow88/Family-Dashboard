@@ -50,6 +50,18 @@ Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche 
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
 
+**Erinnerungen aufs Handy (ntfy):** Angemeldet oben rechts auf den eigenen Kreis → „Erinnerungen“.
+1. Die kostenlose App **ntfy** laden (App Store / Google Play), kein Konto nötig.
+2. In der App auf „+“ tippen und den im Dashboard angezeigten **Kanal** abonnieren.
+3. Im Dashboard „Test-Nachricht senden“ antippen.
+4. Einschalten, woran man erinnert werden möchte, jeweils mit Uhrzeit: Müll am Vorabend, Geburtstage,
+   Termine des Tages, eigene fällige To-Dos.
+
+Jede Person hat ihren eigenen geheimen Kanal. Die Nachrichten laufen über den öffentlichen Server ntfy.sh
+(oder einen eigenen, siehe `NTFY_URL`). Ist der Container zur Uhrzeit gerade neu gestartet, kommt die
+Erinnerung bis zu 3 Stunden später noch; jede Erinnerung kommt höchstens einmal am Tag, und nur, wenn es
+etwas zu erinnern gibt.
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

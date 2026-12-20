@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { api } from '../lib/api.ts';
+import { Sheet } from './Sheet.tsx';
+import { ErrorText, Field, Group, Toggle } from './Form.tsx';
+
+type Kind = 'waste' | 'birthdays' | 'calendar' | 'todos';
+type Rules = Record<Kind, { enabled: boolean; time: string }>;
+interface Settings {
+  server: string;
+  topic: string;
+  rules: Rules;
+}
+
+const KINDS: { kind: Kind; label: string; hint: string }[] = [
+  { kind: 'waste', label: '🗑️ Müll am Vorabend', hint: 'Welche Tonne morgen abgeholt wird' },
+  { kind: 'birthdays', label: '🎂 Geburtstage', hint: 'Wer heute Geburtstag hat' },
+  { kind: 'calendar', label: '📅 Termine des Tages', hint: 'Die Termine von heute aus TimeTree' },
+  { kind: 'todos', label: '✅ Meine To-Dos', hint: 'Mir zugewiesene To-Dos, die heute fällig oder überfällig sind' },
+];
+
+/** „Erinnerungen“: pro Person einstellen, woran sie per ntfy-App erinnert wird. */
+export function NotificationsSheet({ onClose }: { onClose: () => void }) {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [rules, setRules] = useState<Rules | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [copied, setCopied] = useState(false);
+  const topicInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    api
+      .get<Settings>('/api/me/notifications')
+      .then((s) => {
+        setSettings(s);
+        setRules(s.rules);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Laden hat nicht geklappt.'));
+  }, []);
+
+  const save = async () => {
+    if (!rules) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.put('/api/me/notifications', { rules });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Speichern hat nicht geklappt.');
+      setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTestState('sending');
+    setError(null);
+    try {
+      await api.post('/api/me/notifications/test');
+      setTestState('sent');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Senden hat nicht geklappt.');
+      setTestState('idle');
+    }
+  };
+
+  const renewTopic = async () => {
+    if (!confirm('Neuen Kanal erstellen? Danach musst du ihn in der ntfy-App neu abonnieren.')) return;
+    try {
+      const s = await api.post<Settings>('/api/me/notifications/topic');
+      setSettings(s);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Hat nicht geklappt.');
+    }
+  };
+
+  const copy = async (input: HTMLInputElement | null) => {
+    if (!settings) return;
+    try {
+      // Im Heimnetz ohne HTTPS gibt es die Zwischenablage-Schnittstelle oft nicht → Text markieren
+      await navigator.clipboard.writeText(settings.topic);
+      setCopied(true);
+    } catch {
+      input?.select();
+    }
+  };
+
+  const update = (kind: Kind, change: Partial<Rules[Kind]>) => rules && setRules({ ...rules, [kind]: { ...rules[kind], ...change } });
+  const customServer = settings && settings.server !== 'https://ntfy.sh';
+
+  return (
+    <Sheet title="Erinnerungen" onClose={onClose} action={{ label: 'Sichern', disabled: busy || !rules, onClick: () => void save() }}>
+      <p class="sheet-intro">Erinnerungen kommen als Mitteilung aufs Handy, über die kostenlose App „ntfy“.</p>
+
+      {settings && (
+        <Group
+          footer={`1. Im App Store (oder Google Play) „ntfy“ laden. 2. In der App auf „+“ tippen und diesen Kanal abonnieren${
+            customServer ? ` (bei „Anderen Server verwenden“: ${settings.server})` : ''
+          }. 3. „Test-Nachricht senden“ antippen. Den Kanal nicht weitergeben – wer ihn kennt, kann deine Erinnerungen mitlesen.`}
+        >
+          <label class="row field">
+            <span class="row-label">Kanal</span>
+            <input
+              class="topic-input"
+              readOnly
+              value={settings.topic}
+              ref={topicInput}
+              onFocus={(e) => (e.target as HTMLInputElement).select()}
+            />
+          </label>
+          <button type="button" class="row row-button accent" onClick={() => void copy(topicInput.current)}>
+            {copied ? 'Kopiert ✓' : 'Kanal kopieren'}
+          </button>
+          <button type="button" class="row row-button accent" disabled={testState === 'sending'} onClick={() => void sendTest()}>
+            {testState === 'sent' ? 'Test-Nachricht gesendet ✓' : testState === 'sending' ? 'Sende …' : 'Test-Nachricht senden'}
+          </button>
+        </Group>
+      )}
+
+      {rules &&
+        KINDS.map(({ kind, label, hint }) => (
+          <Group key={kind} footer={hint}>
+            <Toggle label={label} checked={rules[kind].enabled} onChange={(enabled) => update(kind, { enabled })} />
+            {rules[kind].enabled && (
+              <Field label="Uhrzeit" type="time" value={rules[kind].time} onInput={(time) => update(kind, { time })} />
+            )}
+          </Group>
+        ))}
+
+      {settings && (
+        <Group>
+          <button type="button" class="row row-button accent" onClick={() => void renewTopic()}>
+            Neuen geheimen Kanal erstellen
+          </button>
+        </Group>
+      )}
+      <ErrorText message={error} />
+    </Sheet>
+  );
+}

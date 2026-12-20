@@ -30,6 +30,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Strom-Hinweis | Fronius-Livewerte | Kein dynamischer Tarif (Festpreis), Kosten/Ersparnis sind der Familie nicht wichtig → keine Preise. Nur ein kurzer Hinweis bei viel PV-Überschuss („guter Zeitpunkt für Wäsche“). Zwei Tarife (Hausstrom + Wärmepumpe) in **Kaskadenschaltung**, WP hat eigenen Zähler, aber keinen Fronius-Smartmeter → Hausverbrauch enthält die Wärmepumpe. |
 | Fotos | Fotoordner auf der **Synology**, auf Unraid per Unassigned Devices (SMB/NFS) eingebunden → `/photos` (nur lesend) | Diashow **„An diesem Tag“**: Fotos vom heutigen Kalendertag aus den Vorjahren („Heute vor 3 Jahren · Album“), gibt es keine → Zufallsauswahl aus dem ganzen Ordner (keine Ausweichsuche über Nachbartage, Entscheidung der Familie). 12 s, Überblenden, Vollbild. Album = Ordnername, Aufnahmetag aus EXIF (sonst Dateidatum), `@eaDir` wird übersprungen. Kachel unsichtbar, solange kein Ordner eingebunden ist. Amazon Photos nicht (keine offene Schnittstelle). |
 | Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
+| Erinnerungen | ntfy (App, `NTFY_URL`, Standard ntfy.sh) | **Wichtigste Funktion für die Familie.** Pro Benutzer eigener geheimer Kanal und eigene Regeln (Benutzermenü → „Erinnerungen“): Müll am Vorabend, Geburtstage am Morgen, Termine des Tages, eigene fällige To-Dos, jeweils mit Uhrzeit. Prüfung jede Minute, höchstens einmal pro Tag (`notification_log`), verpasste bis 3 h nachholen, Fehler → nächste Minute erneut. Kein Web-Push, da das Dashboard ohne HTTPS läuft. Code: `server/notifications/`. |
 
 ### Ideen für später
 - Feiertage und Schulferien des Bundeslands (z. B. ferien-api.de)
@@ -121,6 +122,7 @@ server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Strip
   auth/            Benutzer, PIN, Sitzungen
   db/              SQLite-Migrationen (nur anhängen, nie ändern)
   modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
+  notifications/   Erinnerungen per ntfy (Regeln pro Benutzer, Zeitplan, Versand)
 web/src/           Oberfläche (Preact + Vite)
   tiles/           eine Kachel pro Modul; registrieren in App.tsx (TILES)
   components/      iOS-Bausteine: Sheet (per Portal in <body>), Tile, PinPad, Form (Group/Field/Toggle/Segmented)
@@ -142,6 +144,7 @@ unraid/            Unraid-Docker-Vorlage
 5. ✅ Nachtmodus (pro Gerät, gedimmte Uhr mit Wetter/Terminen/Müll, Einbrennschutz), Geräte-Einstellungen ohne Login (⚙︎), Fotos-Diashow „An diesem Tag“ aus dem Synology-Fotoordner (sonst Zufall, ohne Ordner unsichtbar)
    ✅ Auf Unraid mit echten Zugängen in Betrieb (12/2026): Wetter, TimeTree, Bring!, Müllabfuhr (Abo-Link Landkreis Nürnberger Land), Schulmanager, Fotos, Fronius
    ✅ Danach: dunkle Kacheln im hellen Modus, gleitende Anmeldung, eigene Ansicht pro Benutzer, früher Neuversuch nach Ladefehlern
+   ✅ Erinnerungen aufs Handy per ntfy (Müll, Geburtstage, Termine, To-Dos)
 6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude

@@ -4,12 +4,14 @@ import { Sheet } from './Sheet.tsx';
 import { Avatar } from './Avatar.tsx';
 import { Group } from './Form.tsx';
 import { LayoutSheet } from './LayoutSheet.tsx';
+import { NotificationsSheet } from './NotificationsSheet.tsx';
 
 /** Rechts oben: Avatar der angemeldeten Person bzw. „Anmelden“. */
 export function UserMenu() {
   const { auth, ensureLogin, logout } = useStore();
   const [open, setOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const user = auth.user;
 
   if (!user) {
@@ -33,6 +35,10 @@ export function UserMenu() {
       {open && (
         <Sheet title={user.name} onClose={() => setOpen(false)}>
           <Group>
+            <button type="button" class="row row-button" onClick={() => { setOpen(false); setNotifyOpen(true); }}>
+              <span>🔔 Erinnerungen</span>
+              <span class="chevron">›</span>
+            </button>
             <button type="button" class="row row-button" onClick={() => { setOpen(false); setLayoutOpen(true); }}>
               <span>🧩 Ansicht anpassen</span>
               <span class="chevron">›</span>
@@ -54,6 +60,7 @@ export function UserMenu() {
         </Sheet>
       )}
       {layoutOpen && <LayoutSheet onClose={() => setLayoutOpen(false)} />}
+      {notifyOpen && <NotificationsSheet onClose={() => setNotifyOpen(false)} />}
     </>
   );
 }

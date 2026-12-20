@@ -9,6 +9,10 @@ export interface Config {
   /** Module, die per DISABLED_MODULES abgeschaltet wurden. */
   disabledModules: Set<string>;
   sessionDays: number;
+  notify: {
+    /** ntfy-Server für Erinnerungen aufs Handy (Standard: öffentlicher Server ntfy.sh) */
+    ntfyUrl: string;
+  };
   weather: {
     latitude: number | null;
     longitude: number | null;
@@ -95,6 +99,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         .filter(Boolean),
     ),
     sessionDays: num(env.SESSION_DAYS) ?? 90,
+    notify: {
+      ntfyUrl: (env.NTFY_URL || 'https://ntfy.sh').trim().replace(/\/+$/, ''),
+    },
     weather: {
       latitude: num(env.WEATHER_LAT),
       longitude: num(env.WEATHER_LON),
