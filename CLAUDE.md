@@ -107,6 +107,33 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
   `FRONIUS_HOST`, `TIBBER_TOKEN`, `WEATHER_LAT`, `WEATHER_LON`, `WASTE_ICS_URL`.
 - Keine Zugangsdaten in Code, Logs, Commits oder Fehlermeldungen ans Frontend.
 
+## Projektstruktur & Befehle
+
+```
+server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Stripping)
+  core/            Modul-Rahmen (module.ts), Live-Events, Verlauf (audit.ts), CRUD mit Autor (records.ts)
+  auth/            Benutzer, PIN, Sitzungen
+  db/              SQLite-Migrationen (nur anhängen, nie ändern)
+  modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
+web/src/           Oberfläche (Preact + Vite)
+  tiles/           eine Kachel pro Modul; registrieren in App.tsx (TILES)
+  components/      iOS-Bausteine: Sheet, Tile, PinPad, Form (Group/Field/Toggle/Segmented)
+test/              Vitest; externe APIs nur mit gespeicherten Beispielantworten (test/fixtures)
+unraid/            Unraid-Docker-Vorlage
+```
+
+- `npm run dev:server` / `npm run dev:web` – Entwicklung (Server 8080, Oberfläche 5173)
+- `npm run typecheck && npm test && npm run build` – vor jedem Commit
+- Server-Code nutzt nur löschbare TypeScript-Syntax (`erasableSyntaxOnly`): keine Enums,
+  keine Parameter-Properties; Importe mit `.ts`-Endung.
+
+### Stand der Etappen
+1. ✅ Grundgerüst, Benutzer/PIN, Verlauf, Wetter, Countdowns, Geburtstage, Spruch, Unraid/Docker
+2. ⬜ To-Dos, Pinnwand
+3. ⬜ Fronius, Strompreis, „Jetzt lohnt sich …“
+4. ⬜ Bring!, Müllabfuhr (ICS), TimeTree
+5. ⬜ Fotos, Nachtmodus, E-Auto
+
 ## Arbeitsregeln für Claude
 
 - Neue Datenquellen immer als eigenes Modul mit klar getrenntem Adapter bauen.

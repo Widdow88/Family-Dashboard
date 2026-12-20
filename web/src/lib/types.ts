@@ -1,0 +1,101 @@
+// Spiegelbild der API-Antworten des Servers (server/modules/*).
+
+export type Role = 'admin' | 'member';
+
+export interface User {
+  id: number;
+  name: string;
+  color: string;
+  avatar: string | null;
+  role: Role;
+}
+
+export interface PersonRef {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface RecordMeta {
+  createdAt: string;
+  createdBy: PersonRef | null;
+  updatedAt: string;
+  updatedBy: PersonRef | null;
+}
+
+export type ModuleStatus = 'ok' | 'stale' | 'error' | 'loading' | 'unconfigured';
+
+export interface ModuleState<T = unknown> {
+  id: string;
+  title: string;
+  status: ModuleStatus;
+  data: T | null;
+  updatedAt: string | null;
+  message: string | null;
+}
+
+export type WeatherIcon = 'clear' | 'partly' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'showers' | 'snow' | 'thunder';
+
+export interface WeatherData {
+  location: string;
+  current: {
+    time: string;
+    temperature: number;
+    apparentTemperature: number;
+    humidity: number;
+    windSpeed: number;
+    text: string;
+    icon: WeatherIcon;
+    isDay: boolean;
+  };
+  hourly: { time: string; temperature: number; precipitationProbability: number; icon: WeatherIcon; isDay: boolean }[];
+  daily: { date: string; min: number; max: number; precipitationProbability: number; text: string; icon: WeatherIcon }[];
+}
+
+export interface Countdown {
+  id: number;
+  title: string;
+  date: string;
+  emoji: string | null;
+  daysLeft: number;
+  meta: RecordMeta;
+}
+
+export interface CountdownsData {
+  today: string;
+  upcoming: Countdown[];
+  past: Countdown[];
+}
+
+export interface Birthday {
+  id: number;
+  name: string;
+  month: number;
+  day: number;
+  year: number | null;
+  note: string | null;
+  nextDate: string;
+  daysUntil: number;
+  turns: number | null;
+  meta: RecordMeta;
+}
+
+export interface BirthdaysData {
+  today: string;
+  birthdays: Birthday[];
+}
+
+export interface QuoteData {
+  date: string;
+  quote: { type: 'witz' | 'spruch' | 'motto'; text: string };
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  userId: number | null;
+  userName: string | null;
+  module: string;
+  action: 'create' | 'update' | 'delete' | 'login' | 'logout';
+  summary: string;
+}

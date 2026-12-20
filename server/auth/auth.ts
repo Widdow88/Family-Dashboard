@@ -27,7 +27,8 @@ const BASE_LOCK_MS = 5 * 60_000;
 const MAX_LOCK_MS = 60 * 60_000;
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
-export const DEFAULT_COLORS = ['#e4572e', '#29a3a3', '#f3a712', '#7d5ba6', '#4c9f38', '#d64f8a', '#3a6ea5', '#8c6d46'];
+// iOS-Systemfarben
+export const DEFAULT_COLORS = ['#007aff', '#ff9500', '#34c759', '#af52de', '#ff2d55', '#5ac8fa', '#ffcc00', '#a2845e'];
 
 interface UserRow {
   id: number;

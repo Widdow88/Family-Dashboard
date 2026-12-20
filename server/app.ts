@@ -30,7 +30,8 @@ const WEB_ROOT = fileURLToPath(new URL('../dist/web/', import.meta.url));
 export async function buildApp(opts: AppOptions): Promise<App> {
   const now = opts.now ?? (() => new Date());
   const { config, db } = opts;
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
+  // Einzelne Anfragen nicht loggen (Gesundheitscheck alle 30 s würde das Log fluten); Fehler werden weiterhin geloggt.
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, disableRequestLogging: true });
   const events = new EventHub();
   const audit = new AuditLog(db, now);
   const registry = new ModuleRegistry({ config, db, audit, now }, events, app.log);

@@ -1,0 +1,49 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
+
+interface SheetProps {
+  title: string;
+  onClose: () => void;
+  /** Aktion oben rechts, z. B. „Sichern“. */
+  action?: { label: string; onClick: () => void; disabled?: boolean };
+  /** Beschriftung links; Standard „Abbrechen“ (mit Aktion) bzw. „Fertig“. */
+  closeLabel?: string;
+  children: ComponentChildren;
+}
+
+/** iOS-artiges Blatt: fährt von unten hoch (iPhone) bzw. erscheint mittig (iPad/Desktop). */
+export function Sheet({ title, onClose, action, closeLabel, children }: SheetProps) {
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    document.body.classList.add('sheet-open');
+    panel.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('sheet-open');
+    };
+  }, [onClose]);
+
+  return (
+    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
+        <header class="sheet-bar">
+          <button type="button" class="bar-button" onClick={onClose}>
+            {closeLabel ?? (action ? 'Abbrechen' : 'Fertig')}
+          </button>
+          <h2>{title}</h2>
+          {action ? (
+            <button type="button" class="bar-button strong" onClick={action.onClick} disabled={action.disabled}>
+              {action.label}
+            </button>
+          ) : (
+            <span class="bar-spacer" />
+          )}
+        </header>
+        <div class="sheet-body">{children}</div>
+      </div>
+    </div>
+  );
+}

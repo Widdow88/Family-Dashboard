@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>family-dashboard</Name>
+  <Repository>ghcr.io/widdow88/family-dashboard:latest</Repository>
+  <Registry>https://github.com/Widdow88/Family-Dashboard/pkgs/container/family-dashboard</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Widdow88/Family-Dashboard</Support>
+  <Project>https://github.com/Widdow88/Family-Dashboard</Project>
+  <Overview>Familien-Dashboard für zuhause: Wetter, Countdowns, Geburtstage, Spruch des Tages und mehr. Im Heimnetz von iPhone, iPad und Wand-Tablet abrufbar. Ansehen ohne Anmeldung, Ändern mit persönlicher PIN.</Overview>
+  <Category>HomeAutomation: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Widdow88/Family-Dashboard/main/web/public/icon-512.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <Config Name="Web-Port" Target="8080" Default="8080" Mode="tcp" Description="Port, unter dem das Dashboard im Heimnetz erreichbar ist." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/family-dashboard" Mode="rw" Description="Datenbank und optionale .env-Datei." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/family-dashboard</Config>
+  <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Zeitzone der Familie." Type="Variable" Display="always" Required="true" Mask="false">Europe/Berlin</Config>
+  <Config Name="Wetter: Breitengrad" Target="WEATHER_LAT" Default="" Mode="" Description="z. B. 50.11 (in Google Maps per Rechtsklick auf das Haus ablesbar)." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Wetter: Längengrad" Target="WEATHER_LON" Default="" Mode="" Description="z. B. 8.68" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Wetter: Ortsname" Target="WEATHER_LOCATION_NAME" Default="Zuhause" Mode="" Description="Name, der in der Wetter-Kachel steht." Type="Variable" Display="always" Required="false" Mask="false">Zuhause</Config>
+  <Config Name="Angemeldet bleiben (Tage)" Target="SESSION_DAYS" Default="90" Mode="" Description="Wie lange ein Gerät angemeldet bleibt." Type="Variable" Display="advanced" Required="false" Mask="false">90</Config>
+  <Config Name="Module abschalten" Target="DISABLED_MODULES" Default="" Mode="" Description="Kommagetrennt, z. B. quote,weather" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Benutzer-ID für Dateien in appdata (Unraid-Standard: 99 = nobody)." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppen-ID für Dateien in appdata (Unraid-Standard: 100 = users)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

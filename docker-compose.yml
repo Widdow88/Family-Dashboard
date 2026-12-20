@@ -1,0 +1,15 @@
+# Zum lokalen Testen oder für Server ohne Unraid-Oberfläche.
+# Auf Unraid besser die Vorlage aus unraid/family-dashboard.xml nutzen (siehe README).
+services:
+  family-dashboard:
+    image: ghcr.io/widdow88/family-dashboard:latest
+    build: .
+    container_name: family-dashboard
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    env_file:
+      - path: .env
+        required: false

@@ -1,0 +1,73 @@
+# Familien-Dashboard
+
+Ein Dashboard für die ganze Familie, das zuhause auf dem Unraid-Server läuft und im Heimnetz
+von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und dunkel.
+
+**Stand (Etappe 1):** Wetter, Countdowns, Geburtstage, Spruch des Tages, Familienmitglieder mit PIN
+und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module (Termine, Einkaufsliste, To-Dos,
+PV-Anlage, Strompreis, Müllabfuhr, Fotos, Pinnwand) folgen – siehe `CLAUDE.md`.
+
+## Installation auf Unraid
+
+1. **Vorlage kopieren:** `unraid/family-dashboard.xml` nach
+   `/boot/config/plugins/dockerMan/templates-user/my-family-dashboard.xml` legen
+   (z. B. über die Freigabe `flash` → `config/plugins/dockerMan/templates-user/`).
+2. In Unraid: **Docker → Add Container → Template: family-dashboard** auswählen.
+3. Werte prüfen:
+   - **Web-Port** (Standard 8080)
+   - **Daten:** `/mnt/user/appdata/family-dashboard`
+   - **Wetter:** Breiten- und Längengrad des Hauses (z. B. aus Google Maps per Rechtsklick)
+4. **Apply.** Danach ist das Dashboard unter `http://<unraid-ip>:8080` erreichbar.
+
+> **Image privat oder öffentlich?** Das Repository ist privat, daher ist auch das Image unter
+> `ghcr.io/widdow88/family-dashboard` zunächst privat. Entweder auf GitHub unter
+> *Packages → family-dashboard → Package settings* auf „Public“ stellen (enthält keine Zugangsdaten),
+> oder in Unraid einmalig mit einem GitHub-Token (Recht `read:packages`) bei `ghcr.io` anmelden.
+> Das Symbol in der Unraid-Übersicht lädt nur bei öffentlichem Repository.
+
+**Updates:** Jeder Push auf `main` baut automatisch ein neues Image. In Unraid erscheint dann
+„update ready“ – einmal klicken, fertig.
+
+## Erste Schritte
+
+1. Dashboard öffnen – beim ersten Start fragt es nach deinem Namen und einer PIN (4–6 Ziffern).
+   Du bist damit Admin (Eltern).
+2. Rechts oben auf deinen Avatar → **Familie verwalten** → weitere Familienmitglieder anlegen,
+   jeweils mit Farbe, Rolle und PIN.
+3. Auf iPhone/iPad in Safari: **Teilen → Zum Home-Bildschirm**. Das Dashboard startet dann wie eine App.
+
+**Ansehen** geht ohne Anmeldung (praktisch fürs Wand-Tablet). **Ändern** geht nur angemeldet;
+jeder Eintrag zeigt, wer ihn angelegt oder geändert hat, und unter **Verlauf** steht jede Änderung.
+
+## Einstellungen
+
+Alle Einstellungen sind Umgebungsvariablen – in der Unraid-Vorlage oder als Datei
+`/mnt/user/appdata/family-dashboard/.env`. Eine Übersicht steht in [`.env.example`](.env.example).
+
+Eigene Sprüche: eine Datei `quotes.json` im Datenordner ersetzt die mitgelieferte Liste
+(gleiches Format wie `server/modules/quote/quotes.json`).
+
+## Entwicklung
+
+Voraussetzung: Node.js 22.18 oder neuer (führt TypeScript direkt aus).
+
+```bash
+npm install
+```
+
+```bash
+npm run dev:server
+```
+
+```bash
+npm run dev:web
+```
+
+Der Server läuft auf Port 8080, die Oberfläche mit Live-Neuladen auf <http://localhost:5173>.
+Läuft der Server lokal als root, `PUID=0 PGID=0` setzen.
+
+```bash
+npm run typecheck && npm test && npm run build
+```
+
+Aufbau, Module und Regeln: siehe [`CLAUDE.md`](CLAUDE.md).
