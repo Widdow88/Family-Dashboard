@@ -34,6 +34,10 @@ export interface Config {
     /** Kalender-Namen, kommagetrennt; leer = alle aktiven Kalender */
     calendars: string;
   };
+  photos: {
+    /** Ordner mit Familienfotos (nur lesend eingebunden) */
+    dir: string;
+  };
   school: {
     /** Eltern-Zugang zu Schulmanager Online */
     email: string;
@@ -111,6 +115,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       email: (env.TIMETREE_EMAIL || '').trim(),
       password: env.TIMETREE_PASSWORD || '',
       calendars: (env.TIMETREE_CALENDARS || '').trim(),
+    },
+    photos: {
+      dir: (env.PHOTOS_DIR || '/photos').trim(),
     },
     school: {
       email: (env.SCHULMANAGER_EMAIL || '').trim(),

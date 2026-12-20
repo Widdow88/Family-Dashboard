@@ -51,7 +51,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/photos/')) reply.header('Cache-Control', 'no-store');
   });
 
   registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays });

@@ -21,19 +21,18 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Schule | Schulmanager Online (nur lesen) | Hausaufgaben der Kinder (`classbook/get-homework`, letzte 7 Tage) und angekündigte Schulaufgaben/Tests (`exams/get-exams`, nächste 60 Tage; Abschnitt entfällt, wenn die Schule den Bereich nicht nutzt). Inoffizielle Web-API wie in den HA-Integrationen „Schulmanager-homeassistant“/„schulmanager-online-hass“: `POST /api/login` → JWT, `POST /api/calls`. Eltern-Login aus `.env`, ohne Zwei-Faktor. Kinder per `SCHULMANAGER_STUDENT` filtern. Abruf alle 30 min. |
 | To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
 | PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | `GetPowerFlowRealtimeData.fcgi` alle 10 s. **Im Mittelpunkt vier große Livewerte:** Erzeugung, Akku-Ladestand (lädt/entlädt), Hausverbrauch, Einspeisung bzw. Netzbezug. Klein darunter: heute erzeugt/eingespeist, Autarkie (selbst aufsummiert, da Gen24 kein E_Day liefert). Kein Verlaufsdiagramm, keine Kosten. |
-| E-Auto Ladestand | noch offen (Auto bestellt) | Modul als Platzhalter mit generischem Adapter-Interface anlegen, standardmäßig deaktiviert. |
+| E-Auto Ladestand | noch offen (Auto bestellt) | **Kommt, sobald das Auto da ist** (Entscheidung der Familie). Dann Adapter je nach Auto/Wallbox, z. B. über evcc. |
 | Geburtstage | eigene Datenbank | Bewusst eigene Liste (Entscheidung der Familie), nicht aus TimeTree. Nächste Geburtstage mit Alter und „in X Tagen“. |
 | Wetter | Open-Meteo (kein API-Key) | Aktuell, stündlich, 5-Tage-Vorschau. Standort per `.env`. |
 | Countdowns | eigene Datenbank | Tage bis Urlaub oder anderen Terminen, zählt täglich runter. |
 | Spruch des Tages | lokale JSON-Liste | Witz, Spruch oder Familienmotto, pro Tag gleich (deterministisch nach Datum), familienfreundlich. |
 | Müllabfuhr | ICS-URL/Datei der Gemeinde | Welche Tonne als Nächstes rausmuss, Hervorhebung am Vorabend. |
 | Strom-Hinweis | Fronius-Livewerte | Kein dynamischer Tarif (Festpreis), Kosten/Ersparnis sind der Familie nicht wichtig → keine Preise. Nur ein kurzer Hinweis bei viel PV-Überschuss („guter Zeitpunkt für Wäsche“). Zwei Tarife (Hausstrom + Wärmepumpe) in **Kaskadenschaltung**, WP hat eigenen Zähler, aber keinen Fronius-Smartmeter → Hausverbrauch enthält die Wärmepumpe. |
-| Fotos | lokaler Ordner (Volume) | Diashow mit Familienfotos. |
+| Fotos | Fotoordner auf der **Synology**, auf Unraid per Unassigned Devices (SMB/NFS) eingebunden → `/photos` (nur lesend) | Diashow **„An diesem Tag“**: Fotos vom heutigen Kalendertag aus den Vorjahren („Heute vor 3 Jahren · Album“), gibt es keine → Zufallsauswahl aus dem ganzen Ordner (keine Ausweichsuche über Nachbartage, Entscheidung der Familie). 12 s, Überblenden, Vollbild. Album = Ordnername, Aufnahmetag aus EXIF (sonst Dateidatum), `@eaDir` wird übersprungen. Kachel unsichtbar, solange kein Ordner eingebunden ist. Amazon Photos nicht (keine offene Schnittstelle). |
 | Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
 
 ### Ideen für später
 - Feiertage und Schulferien des Bundeslands (z. B. ferien-api.de)
-- Nachtmodus / gedimmte Ansicht für Wand-Tablets (zeitgesteuert)
 - Pro-Person-Ansicht (Filter auf eigene Termine/To-Dos)
 - Wochen-Essensplan, ÖPNV-Abfahrten
 - Wärmepumpen-Verbrauch separat anzeigen (bräuchte zweiten Fronius Smart Meter oder IR-Lesekopf am WP-Zähler)
@@ -46,7 +45,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
   - Ein Unraid-Docker-Template (XML) liegt im Repo, damit Ports, Pfade und Variablen
     in der Unraid-Oberfläche einstellbar sind. `docker-compose.yml` zusätzlich für die Entwicklung.
   - Pfade nach Unraid-Konvention: Daten unter `/mnt/user/appdata/family-dashboard` → `/data`,
-    Fotos aus einem Share (z. B. `/mnt/user/photos/...`) → `/photos` (nur lesend).
+    Fotos von der Synology über Unassigned Devices (z. B. `/mnt/remotes/SYNOLOGY_photo/...`) → `/photos` (nur lesend).
   - Rechte: Container läuft als `PUID=99` / `PGID=100` (nobody:users), damit Dateien in appdata passen.
   - Einstellungen kommen als Umgebungsvariablen aus dem Template oder aus `/data/.env`.
 - **Backend:** Node.js (TypeScript). Holt Daten aus externen Quellen, cacht sie
@@ -136,7 +135,8 @@ unraid/            Unraid-Docker-Vorlage
 3. ✅ Fronius-Livewerte (Erzeugung, Akku, Haus, Einspeisung), Tageswerte, PV-Überschuss-Hinweis
    ✅ Zusatz: Schule (Schulmanager: Hausaufgaben, Schulaufgaben) – auf Unraid mit echtem Zugang noch zu prüfen
 4. ✅ TimeTree (nur lesen, 14 Tage, Serien inkl. Ausnahmen), Bring! (anzeigen/abhaken/hinzufügen, Autor im Verlauf), Müllabfuhr (ICS, Vorabend-Hinweis) – auf Unraid mit echten Zugängen noch zu prüfen
-5. ⬜ Fotos, Nachtmodus, E-Auto
+5. ✅ Nachtmodus (pro Gerät, gedimmte Uhr mit Wetter/Terminen/Müll, Einbrennschutz), Geräte-Einstellungen ohne Login (⚙︎), Fotos-Diashow „An diesem Tag“ aus dem Synology-Fotoordner (sonst Zufall, ohne Ordner unsichtbar)
+6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude
 

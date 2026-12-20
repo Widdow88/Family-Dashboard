@@ -10,6 +10,7 @@ import { schoolModule } from './school/index.ts';
 import { calendarModule } from './calendar/index.ts';
 import { bringModule } from './bring/index.ts';
 import { wasteModule } from './waste/index.ts';
+import { photosModule } from './photos/index.ts';
 
 /** Alle verfügbaren Module. Reihenfolge = Standard-Reihenfolge der Kacheln. */
 export const allModules: DashboardModule<any>[] = [
@@ -21,6 +22,7 @@ export const allModules: DashboardModule<any>[] = [
   todosModule,
   schoolModule,
   notesModule,
+  photosModule,
   countdownsModule,
   birthdaysModule,
   quoteModule,

@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
-import { useStore, type Theme } from '../lib/store.tsx';
+import { useStore } from '../lib/store.tsx';
 import { Sheet } from './Sheet.tsx';
 import { Avatar } from './Avatar.tsx';
-import { Group, Segmented } from './Form.tsx';
+import { Group } from './Form.tsx';
 
 /** Rechts oben: Avatar der angemeldeten Person bzw. „Anmelden“. */
 export function UserMenu() {
-  const { auth, ensureLogin, logout, theme, setTheme } = useStore();
+  const { auth, ensureLogin, logout } = useStore();
   const [open, setOpen] = useState(false);
   const user = auth.user;
 
@@ -40,16 +40,6 @@ export function UserMenu() {
               <span class="chevron">›</span>
             </button>
           </Group>
-          <p class="group-title">Darstellung</p>
-          <Segmented<Theme>
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { value: 'auto', label: 'Automatisch' },
-              { value: 'light', label: 'Hell' },
-              { value: 'dark', label: 'Dunkel' },
-            ]}
-          />
           <Group>
             <button type="button" class="row row-button danger" onClick={() => { setOpen(false); void logout(); }}>
               Abmelden

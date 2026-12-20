@@ -10,6 +10,8 @@ services:
       - "8080:8080"
     volumes:
       - ./data:/data
+      # Optional: Fotos für die Diashow (nur lesend)
+      # - /pfad/zu/fotos:/photos:ro
     env_file:
       - path: .env
         required: false

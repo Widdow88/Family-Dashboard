@@ -16,6 +16,7 @@
   <ExtraParams/>
   <PostArgs/>
   <Config Name="Web-Port" Target="8080" Default="8080" Mode="tcp" Description="Port, unter dem das Dashboard im Heimnetz erreichbar ist." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Fotos (optional)" Target="/photos" Default="" Mode="ro,slave" Description="Fotoordner der Synology, über Unassigned Devices eingebunden, z. B. /mnt/remotes/SYNOLOGY_photo/Familie (nur lesend). Leer lassen = keine Fotos-Kachel." Type="Path" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/family-dashboard" Mode="rw" Description="Datenbank und optionale .env-Datei." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/family-dashboard</Config>
   <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Zeitzone der Familie." Type="Variable" Display="always" Required="true" Mask="false">Europe/Berlin</Config>
   <Config Name="Wetter: Breitengrad" Target="WEATHER_LAT" Default="" Mode="" Description="z. B. 50.11 (in Google Maps per Rechtsklick auf das Haus ablesbar)." Type="Variable" Display="always" Required="false" Mask="false"></Config>

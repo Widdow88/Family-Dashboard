@@ -5,7 +5,8 @@ von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und
 
 **Stand (Etappe 4):** Termine aus TimeTree, Einkaufsliste aus Bring!, Müllabfuhr, Wetter, PV-Anlage mit Akku (Fronius),
 Hausaufgaben und Schulaufgaben aus Schulmanager, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
-Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Fotos, Nachtmodus und E-Auto folgen – siehe `CLAUDE.md`.
+Familienmitglieder mit PIN, ein Verlauf, der zeigt, wer was geändert hat, und ein Nachtmodus fürs Wand-Tablet.
+Optional: Diashow „An diesem Tag“ aus dem Fotoordner. Das E-Auto kommt, sobald es da ist – siehe `CLAUDE.md`.
 
 **Tipp To-Dos:** Der Personen-Filter wird pro Gerät gemerkt. Auf Lenas iPad einmal „Lena“ antippen –
 dann sieht sie dort ihre eigenen und die allgemeinen Aufgaben, das Wand-Tablet bleibt auf „Alle“.
@@ -48,6 +49,27 @@ jeder Eintrag zeigt, wer ihn angelegt oder geändert hat, und unter **Verlauf** 
 Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche → Kommunikation →
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
+
+**Nachtmodus (pro Gerät):** Auf dem Wand-Tablet oben rechts auf ⚙︎ tippen → „Nachts dimmen“ einschalten
+und Uhrzeiten wählen (Standard 22:00–06:30). Nachts zeigt das Tablet dann nur eine gedimmte Uhr mit Wetter,
+den nächsten Terminen und dem Müll-Hinweis; Antippen weckt das Dashboard für 2 Minuten. Die Helligkeit des
+Bildschirms selbst kann eine Webseite nicht steuern – dafür die Auto-Helligkeit des Tablets nutzen.
+
+**Fotos von der Synology:** Die Diashow zeigt „An diesem Tag“: Fotos, die am heutigen Kalendertag in
+den Vorjahren aufgenommen wurden („Heute vor 3 Jahren · Urlaub Gardasee“). Gibt es für heute keine,
+zeigt sie eine zufällige Auswahl aus dem ganzen Ordner.
+1. Auf der Synology einen Benutzer (z. B. `dashboard`) mit **nur Lesezugriff** auf den Fotoordner anlegen.
+2. Auf Unraid das Plugin **Unassigned Devices** (plus „Unassigned Devices Plus“) installieren.
+3. Main → Unassigned Devices → **Add Remote SMB/NFS Share**: Synology auswählen, Freigabe (z. B. `photo`)
+   mit dem Lese-Benutzer, **Automount** einschalten. Die Freigabe erscheint dann unter `/mnt/remotes/…`.
+4. In der Dashboard-Vorlage bei „Fotos“ diesen Pfad eintragen, z. B. `/mnt/remotes/SYNOLOGY_photo/Familie`
+   (Zugriffsart „Read Only“, Slave). Container neu starten.
+
+Das Dashboard liest alle Unterordner (Ordnername = Album, Aufnahmetag aus den EXIF-Daten, sonst Dateidatum), überspringt die
+Synology-Vorschauordner `@eaDir` und liest alle 30 Minuten neu ein (nach Mitternacht kommen die Fotos des neuen Tages). Angezeigt werden JPG, PNG und WebP.
+HEIC-Fotos vom iPhone zeigen nicht alle Geräte an – in der iPhone-Einstellung „Fotos → Auf Mac oder PC
+übertragen: Automatisch“ bzw. beim Hochladen mit Synology Photos als JPG speichern. Ohne eingebundenen
+Ordner erscheint keine Fotos-Kachel.
 
 **Termine (TimeTree):** E-Mail und Passwort des TimeTree-Kontos eintragen. Die Kachel zeigt die
 nächsten 14 Tage aus allen aktiven Kalendern (oder nur die bei „TimeTree: Kalender“ genannten), nur

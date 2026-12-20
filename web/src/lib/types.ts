@@ -186,3 +186,11 @@ export interface WasteData {
   next: { date: string; days: number; type: BinType; label: string }[];
   reminder: { text: string; pickups: { date: string; days: number; type: BinType; label: string }[] } | null;
 }
+
+export interface PhotosData {
+  count: number;
+  /** this-day = „An diesem Tag“, random = heute kein Jahrestag → Zufallsauswahl */
+  mode: 'this-day' | 'random';
+  /** date = Aufnahmetag (YYYY-MM-DD), yearsAgo 0 bei Zufallsbildern */
+  slides: { id: string; album: string; date: string; yearsAgo: number }[];
+}

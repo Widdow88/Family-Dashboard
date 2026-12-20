@@ -14,7 +14,7 @@ interface FieldProps {
   label: string;
   value: string;
   onInput: (value: string) => void;
-  type?: 'text' | 'date' | 'email' | 'number';
+  type?: 'text' | 'date' | 'time' | 'email' | 'number';
   placeholder?: string;
   maxLength?: number;
   autoFocus?: boolean;
