@@ -68,7 +68,8 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
 - **Look:** Systemschrift (`-apple-system`/SF Pro), Kacheln als Karten mit großen Rundungen,
   iOS-Hintergrundgrau bzw. Schwarz im Dunkelmodus, Milchglas (`backdrop-filter`) für Kopfzeile und Blätter,
   iOS-Systemfarben (Blau als Akzent, Grün/Orange/Rot für Status). Emojis als Wetter-/Ereignis-Symbole.
-- **Dunkelmodus:** folgt dem Gerät, manuell umschaltbar.
+- **Heller Modus:** heller Seitenhintergrund mit **dunklen Kacheln** (Wunsch der Familie); Blätter bleiben hell.
+- **Dunkelmodus:** folgt dem Gerät, manuell umschaltbar (⚙︎ pro Gerät).
 - **Bedienung:**
   - Wenige, klare Schritte: Eintrag antippen → Blatt fährt von unten hoch → „Sichern“ oder „Löschen“.
   - Hinzufügen über ein „+“ in der Kachel. Wer nicht angemeldet ist, wird dabei zuerst nach der
