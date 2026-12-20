@@ -53,7 +53,12 @@ interface Entry {
   state: ModuleState;
   timer: NodeJS.Timeout | null;
   running: Promise<void> | null;
+  /** Einmaliger früher Neuversuch nach einem Fehler */
+  retry: NodeJS.Timeout | null;
 }
+
+/** Nach einem Fehler früher erneut versuchen, statt bis zum nächsten regulären Abruf zu warten. */
+export const RETRY_MS = 60_000;
 
 /** Verwaltet alle Module: Zeitplan, Cache, Fehlerstatus und Live-Benachrichtigung. */
 export class ModuleRegistry {
@@ -77,6 +82,7 @@ export class ModuleRegistry {
       ctx,
       timer: null,
       running: null,
+      retry: null,
       state: { id: module.id, title: module.title, status: 'loading', data: null, updatedAt: null, message: null },
     });
     return ctx;
@@ -107,7 +113,9 @@ export class ModuleRegistry {
   stop(): void {
     for (const entry of this.entries.values()) {
       if (entry.timer) clearInterval(entry.timer);
+      if (entry.retry) clearTimeout(entry.retry);
       entry.timer = null;
+      entry.retry = null;
     }
   }
 
@@ -145,6 +153,14 @@ export class ModuleRegistry {
       this.log.warn({ module: module.id, err: errorMessage(err) }, 'Modul konnte nicht geladen werden');
       const message = err instanceof ModuleError ? err.message : 'Daten konnten nicht geladen werden.';
       Object.assign(state, { status: 'error', message });
+      // Kurze Störungen (z. B. HTTP 503) nicht bis zum nächsten Abruf stehen lassen
+      if (module.intervalMs > RETRY_MS && !entry.retry) {
+        entry.retry = setTimeout(() => {
+          entry.retry = null;
+          void this.refresh(module.id);
+        }, RETRY_MS);
+        entry.retry.unref();
+      }
     }
     this.events.publish({ type: 'module', id: module.id });
   }
