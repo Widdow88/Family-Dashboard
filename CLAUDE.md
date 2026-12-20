@@ -38,8 +38,15 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 
 ## Architektur
 
-- **Betrieb:** Docker-Container auf NAS/Heimserver, gestartet per `docker compose`.
-  Ein Container für das ganze Dashboard; Daten in einem Volume (`./data`).
+- **Betrieb:** Ein Docker-Container auf dem **Unraid**-Server.
+  - Image wird per GitHub Actions gebaut und nach `ghcr.io/widdow88/family-dashboard` veröffentlicht;
+    Unraid zieht es von dort (Updates über „Check for Updates“ in Unraid).
+  - Ein Unraid-Docker-Template (XML) liegt im Repo, damit Ports, Pfade und Variablen
+    in der Unraid-Oberfläche einstellbar sind. `docker-compose.yml` zusätzlich für die Entwicklung.
+  - Pfade nach Unraid-Konvention: Daten unter `/mnt/user/appdata/family-dashboard` → `/data`,
+    Fotos aus einem Share (z. B. `/mnt/user/photos/...`) → `/photos` (nur lesend).
+  - Rechte: Container läuft als `PUID=99` / `PGID=100` (nobody:users), damit Dateien in appdata passen.
+  - Einstellungen kommen als Umgebungsvariablen aus dem Template oder aus `/data/.env`.
 - **Backend:** Node.js (TypeScript). Holt Daten aus externen Quellen, cacht sie
   serverseitig (pro Modul eigenes Intervall) und stellt eine JSON-API unter `/api/...` bereit.
   Zugangsdaten bleiben **ausschließlich im Backend**; der Browser sieht nie Tokens/Passwörter.
