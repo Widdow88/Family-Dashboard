@@ -142,4 +142,17 @@ export const migrations: string[] = [
     PRIMARY KEY (user_id, kind, date)
   );
   `,
+
+  // 7: To-Dos mit Uhrzeit und Erinnerungen (Minuten vorher, JSON-Liste), dazu was schon verschickt wurde
+  `
+  ALTER TABLE todos ADD COLUMN due_time TEXT;
+  ALTER TABLE todos ADD COLUMN reminders TEXT;
+  CREATE TABLE todo_reminder_log (
+    todo_id INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
+    offset_min INTEGER NOT NULL,
+    due_at TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (todo_id, offset_min, due_at)
+  );
+  `,
 ];

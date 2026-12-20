@@ -24,7 +24,11 @@ export function Sheet({ title, onClose, action, closeLabel, children }: SheetPro
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     document.addEventListener('keydown', onKey);
     document.body.classList.add('sheet-open');
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+    if (!panel.current?.contains(document.activeElement)) {
+      // Feld mit autoFocus (z. B. Titel eines neuen Eintrags) bekommt den Fokus, sonst das Blatt selbst
+      const auto = panel.current?.querySelector<HTMLElement>('[autofocus]');
+      (auto ?? panel.current)?.focus();
+    }
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('sheet-open');

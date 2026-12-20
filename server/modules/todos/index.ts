@@ -19,6 +19,10 @@ export interface Todo {
   note: string | null;
   assignee: PersonRef | null;
   dueDate: string | null;
+  /** Uhrzeit „HH:MM“ (optional, nur mit Datum) */
+  dueTime: string | null;
+  /** Erinnerungen: Minuten vor der Fälligkeit (ganztägig: vor 9 Uhr am Fälligkeitstag) */
+  reminders: number[];
   /** Tage bis zur Fälligkeit (negativ = überfällig), null ohne Fälligkeit. */
   dueInDays: number | null;
   doneAt: string | null;
@@ -38,6 +42,24 @@ export const DONE_VISIBLE_DAYS = 7;
 
 const PEOPLE = { assignee: 'assignee_id', done_by: 'done_by' };
 
+/** Wählbare Erinnerungen mit Uhrzeit: 1 Tag, 6 Stunden, 1 Stunde, 10 Minuten vorher */
+export const TIMED_OFFSETS = [1440, 360, 60, 10];
+/** Ganztägig: 1 Tag vorher und am Tag selbst, jeweils um ALL_DAY_TIME */
+export const ALL_DAY_OFFSETS = [1440, 0];
+export const ALL_DAY_TIME = '09:00';
+const REMINDER_OFFSETS = [1440, 360, 60, 10, 0];
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function parseReminders(raw: unknown): number[] {
+  if (typeof raw !== 'string' || !raw) return [];
+  try {
+    const list = JSON.parse(raw) as unknown;
+    return Array.isArray(list) ? REMINDER_OFFSETS.filter((o) => list.includes(o)) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function buildTodos(rows: Record<string, unknown>[], today: string): TodosData {
   const todos: Todo[] = rows.map((row) => {
     const dueDate = (row.due_date as string | null) ?? null;
@@ -47,6 +69,8 @@ export function buildTodos(rows: Record<string, unknown>[], today: string): Todo
       note: (row.note as string | null) ?? null,
       assignee: readPerson(row, 'assignee_id', 'assignee'),
       dueDate,
+      dueTime: dueDate ? ((row.due_time as string | null) ?? null) : null,
+      reminders: dueDate ? parseReminders(row.reminders) : [],
       dueInDays: dueDate ? daysBetween(today, dueDate) : null,
       doneAt: (row.done_at as string | null) ?? null,
       doneBy: readPerson(row, 'done_by', 'done_by'),
@@ -58,7 +82,14 @@ export function buildTodos(rows: Record<string, unknown>[], today: string): Todo
   const open = todos
     .filter((t) => !t.doneAt)
     .sort((a, b) => {
-      if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate) || a.meta.createdAt.localeCompare(b.meta.createdAt);
+      if (a.dueDate && b.dueDate) {
+        // Gleicher Tag: mit Uhrzeit nach Uhrzeit, ohne Uhrzeit danach
+        return (
+          a.dueDate.localeCompare(b.dueDate) ||
+          (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99') ||
+          a.meta.createdAt.localeCompare(b.meta.createdAt)
+        );
+      }
       if (a.dueDate) return -1;
       if (b.dueDate) return 1;
       return a.meta.createdAt.localeCompare(b.meta.createdAt);
@@ -110,11 +141,36 @@ export const todosModule: DashboardModule<TodosData> = {
           }
         }
 
+        let dueTime = keep('dueTime', 'due_time');
+        if (dueTime === undefined) {
+          dueTime = body.dueTime === null || body.dueTime === '' || body.dueTime === undefined ? null : body.dueTime;
+          if (dueTime !== null && (typeof dueTime !== 'string' || !TIME.test(dueTime))) {
+            throw new ValidationError('Bitte eine gültige Uhrzeit angeben.');
+          }
+        }
+        if (!dueDate) dueTime = null;
+
+        let reminders: number[];
+        if (body.reminders === undefined && existing) reminders = parseReminders(existing.reminders);
+        else {
+          if (body.reminders !== undefined && body.reminders !== null && !Array.isArray(body.reminders)) {
+            throw new ValidationError('Ungültige Erinnerungen.');
+          }
+          const list = (body.reminders as unknown[] | null | undefined) ?? [];
+          if (list.some((o) => !REMINDER_OFFSETS.includes(o as number))) throw new ValidationError('Ungültige Erinnerungen.');
+          reminders = REMINDER_OFFSETS.filter((o) => list.includes(o));
+        }
+        // Nur die zur Art passenden Erinnerungen behalten (ganztägig: 1 Tag vorher / am Tag)
+        const allowed = dueTime ? TIMED_OFFSETS : ALL_DAY_OFFSETS;
+        reminders = dueDate ? reminders.filter((o) => allowed.includes(o)) : [];
+
         return {
           title: title as string,
           note: (note as string | null) ?? null,
           assignee_id: (assigneeId as number | null) ?? null,
           due_date: (dueDate as string | null) ?? null,
+          due_time: (dueTime as string | null) ?? null,
+          reminders: reminders.length ? JSON.stringify(reminders) : null,
         };
       },
     });

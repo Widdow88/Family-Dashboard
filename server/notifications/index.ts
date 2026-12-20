@@ -5,11 +5,11 @@ import type { Db } from '../db/database.ts';
 import type { ModuleRegistry } from '../core/module.ts';
 import { HttpError, badRequest, requireUser } from '../core/http.ts';
 import { todayIn } from '../core/dates.ts';
-import { addDaysIso, toLocal } from '../core/recurrence.ts';
+import { addDaysIso, fromLocal, toLocal } from '../core/recurrence.ts';
 import type { WasteData } from '../modules/waste/index.ts';
 import type { BirthdaysData } from '../modules/birthdays/index.ts';
 import type { CalendarData } from '../modules/calendar/index.ts';
-import type { TodosData } from '../modules/todos/index.ts';
+import { ALL_DAY_TIME, parseReminders, type TodosData } from '../modules/todos/index.ts';
 
 /**
  * Erinnerungen aufs Handy über ntfy (App für iPhone/Android, kein Konto nötig).
@@ -128,6 +128,45 @@ function validRules(body: unknown): Rules {
 /** Geheimer Kanalname: nicht zu erraten, nur Zeichen, die ntfy erlaubt. */
 export function newTopic(): string {
   return `familie-${randomBytes(15).toString('base64url')}`;
+}
+
+/**
+ * To-Do-Erinnerungen („1 Stunde vorher“ …): welche jetzt fällig sind. Sind mehrere auf einmal fällig
+ * (z. B. nach einem Neustart oder bei einem kurzfristig angelegten To-Do), kommt nur eine Nachricht.
+ */
+export function dueTodoReminders(offsets: number[], dueAtMs: number, nowMs: number, sent: Set<number>): { send: number | null; mark: number[] } {
+  const due = offsets
+    .filter((o) => {
+      if (sent.has(o)) return false;
+      const fireAt = dueAtMs - o * 60_000;
+      // „vorher“-Erinnerungen nur bis zur Fälligkeit; „am Tag“ (0) bis zu 3 Stunden danach nachholen
+      const until = o === 0 ? fireAt + CATCH_UP_MINUTES * 60_000 : dueAtMs;
+      return nowMs >= fireAt && nowMs < until;
+    })
+    .sort((a, b) => a - b);
+  return { send: due.length ? due[0] : null, mark: due };
+}
+
+/** Text einer To-Do-Erinnerung, z. B. „Fällig in 10 Minuten (14:00)“ oder „Fällig morgen um 14:00“. */
+export function todoReminderMessage(
+  todo: { title: string; note: string | null; dueDate: string; dueTime: string | null },
+  dueAtMs: number,
+  nowMs: number,
+  timeZone: string,
+): Message {
+  const minutes = Math.max(1, Math.round((dueAtMs - nowMs) / 60_000));
+  const today = todayIn(timeZone, new Date(nowMs));
+  const note = todo.note ? `\n${todo.note}` : '';
+  if (!todo.dueTime) {
+    const day = todo.dueDate === today ? 'heute' : todo.dueDate === addDaysIso(today, 1) ? 'morgen' : `am ${todo.dueDate.slice(8, 10)}.${todo.dueDate.slice(5, 7)}.`;
+    return { title: todo.title, message: `Fällig ${day}${note}`, tags: ['alarm_clock'] };
+  }
+  let when: string;
+  if (minutes < 60) when = `in ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} (${todo.dueTime})`;
+  else if (todo.dueDate === today) when = `heute um ${todo.dueTime}`;
+  else if (todo.dueDate === addDaysIso(today, 1)) when = `morgen um ${todo.dueTime}`;
+  else when = `am ${todo.dueDate.slice(8, 10)}.${todo.dueDate.slice(5, 7)}. um ${todo.dueTime}`;
+  return { title: todo.title, message: `Fällig ${when}${note}`, tags: ['alarm_clock'] };
 }
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -253,6 +292,50 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
       }
     }
     db.prepare('DELETE FROM notification_log WHERE date < ?').run(addDaysIso(today, -30));
+    await todoTick(at);
+  }
+
+  /** Erinnerungen an einzelne To-Dos (an die zugewiesene Person, sonst an die, die es angelegt hat). */
+  async function todoTick(at: Date): Promise<void> {
+    const todos = db
+      .prepare(
+        `SELECT id, title, note, due_date, due_time, reminders, assignee_id, created_by FROM todos
+         WHERE done_at IS NULL AND due_date IS NOT NULL AND reminders IS NOT NULL`,
+      )
+      .all() as Record<string, unknown>[];
+    const sentFor = db.prepare('SELECT offset_min FROM todo_reminder_log WHERE todo_id = ? AND due_at = ?');
+    const mark = db.prepare('INSERT OR IGNORE INTO todo_reminder_log (todo_id, offset_min, due_at, sent_at) VALUES (?, ?, ?, ?)');
+    const topicOf = db.prepare('SELECT topic FROM notification_settings WHERE user_id = ?');
+
+    for (const t of todos) {
+      const offsets = parseReminders(t.reminders);
+      if (!offsets.length) continue;
+      const dueTime = (t.due_time as string | null) ?? null;
+      const [h, m] = (dueTime ?? ALL_DAY_TIME).split(':').map(Number);
+      const dueAtMs = fromLocal({ date: String(t.due_date), minutes: h * 60 + m }, config.timeZone);
+      const dueAt = new Date(dueAtMs).toISOString();
+      const sent = new Set((sentFor.all(Number(t.id), dueAt) as { offset_min: number }[]).map((r) => r.offset_min));
+      const { send, mark: toMark } = dueTodoReminders(offsets, dueAtMs, at.getTime(), sent);
+      if (send === null) continue;
+
+      const recipient = (t.assignee_id ?? t.created_by) as number | null;
+      const topic = recipient ? (topicOf.get(recipient) as { topic: string } | undefined)?.topic : undefined;
+      try {
+        // Ohne eingerichtete Erinnerungen (kein Kanal) nichts schicken, aber als erledigt merken
+        if (topic) {
+          const msg = todoReminderMessage(
+            { title: String(t.title), note: (t.note as string | null) ?? null, dueDate: String(t.due_date), dueTime },
+            dueAtMs,
+            at.getTime(),
+            config.timeZone,
+          );
+          await sendNtfy(fetchFn, config.notify.ntfyUrl, topic, msg);
+        }
+        for (const o of toMark) mark.run(Number(t.id), o, dueAt, at.toISOString());
+      } catch (err) {
+        log.warn({ todo: Number(t.id), err: err instanceof Error ? err.message : String(err) }, 'To-Do-Erinnerung nicht verschickt');
+      }
+    }
   }
 
   let running = false;

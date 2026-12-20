@@ -9,6 +9,18 @@ import { Sheet } from '../components/Sheet.tsx';
 import { Meta } from '../components/Meta.tsx';
 import { DangerButton, ErrorText, Field, Group, PersonPicker, TextArea, Toggle } from '../components/Form.tsx';
 
+/** Erinnerungen zur Auswahl – mit Uhrzeit bzw. ganztägig (dann jeweils um 9 Uhr) */
+const TIMED_REMINDERS = [
+  { offset: 1440, label: '1 Tag vorher' },
+  { offset: 360, label: '6 Std. vorher' },
+  { offset: 60, label: '1 Std. vorher' },
+  { offset: 10, label: '10 Min. vorher' },
+];
+const ALL_DAY_REMINDERS = [
+  { offset: 1440, label: '1 Tag vorher (9 Uhr)' },
+  { offset: 0, label: 'Am Tag (9 Uhr)' },
+];
+
 /** Filter pro Gerät merken: Lenas iPad zeigt Lenas Aufgaben, das Wand-Tablet alle. */
 const FILTER_KEY = 'todos.filter';
 
@@ -110,7 +122,11 @@ function TodoRow({ todo, checked, onToggle, onOpen }: { todo: Todo; checked: boo
           ) : (
             <>
               {todo.dueDate && todo.dueInDays !== null && (
-                <span class={overdue ? 'due-overdue' : dueToday ? 'due-today' : ''}>{dueLabel(todo.dueDate, todo.dueInDays)}</span>
+                <span class={overdue ? 'due-overdue' : dueToday ? 'due-today' : ''}>
+                  {dueLabel(todo.dueDate, todo.dueInDays)}
+                  {todo.dueTime && ` · ${todo.dueTime}`}
+                  {todo.reminders.length > 0 && <span aria-label="mit Erinnerung"> 🔔</span>}
+                </span>
               )}
               {todo.assignee && (
                 <span class="todo-person">
@@ -136,6 +152,27 @@ function TodoSheet({ editor, defaultAssignee }: { editor: ReturnType<typeof useE
   const [assigneeId, setAssigneeId] = useState<number | null>(item ? item.assignee?.id ?? null : defaultAssignee);
   const [hasDue, setHasDue] = useState(Boolean(item?.dueDate));
   const [dueDate, setDueDate] = useState(item?.dueDate ?? today);
+  const [hasTime, setHasTime] = useState(Boolean(item?.dueTime));
+  const [dueTime, setDueTime] = useState(item?.dueTime ?? defaultTime(item?.dueDate ?? today, today));
+  const [reminders, setReminders] = useState<number[]>(item?.reminders ?? []);
+  const options = hasTime ? TIMED_REMINDERS : ALL_DAY_REMINDERS;
+  // Wer die Erinnerung bekommt: die zugewiesene Person, bei „Alle“ wer das To-Do angelegt hat
+  const creator = item?.meta.createdBy ?? null;
+  const recipientText =
+    assigneeId !== null
+      ? `Die Erinnerung bekommt ${auth.users.find((u) => u.id === assigneeId)?.name ?? 'die zugewiesene Person'}`
+      : creator && creator.id !== auth.user?.id
+        ? `Die Erinnerung bekommt ${creator.name}`
+        : 'Die Erinnerung bekommst du';
+
+  const switchTime = (on: boolean) => {
+    setHasTime(on);
+    // Nur Erinnerungen behalten, die es in der neuen Art auch gibt (1 Tag vorher)
+    const allowed = (on ? TIMED_REMINDERS : ALL_DAY_REMINDERS).map((o) => o.offset);
+    setReminders((r) => r.filter((o) => allowed.includes(o)));
+  };
+  const toggleReminder = (offset: number) =>
+    setReminders((r) => (r.includes(offset) ? r.filter((o) => o !== offset) : [...r, offset]));
 
   const quick = [
     { label: 'Heute', date: today },
@@ -144,13 +181,21 @@ function TodoSheet({ editor, defaultAssignee }: { editor: ReturnType<typeof useE
     { label: 'In 1 Woche', date: addDays(today, 7) },
   ];
 
-  const save = () => editor.save({ title, note, assigneeId, dueDate: hasDue ? dueDate : null });
+  const save = () =>
+    editor.save({
+      title,
+      note,
+      assigneeId,
+      dueDate: hasDue ? dueDate : null,
+      dueTime: hasDue && hasTime ? dueTime : null,
+      reminders: hasDue ? reminders.filter((o) => options.some((x) => x.offset === o)) : [],
+    });
 
   return (
     <Sheet
       title={item ? 'To-Do' : 'Neues To-Do'}
       onClose={editor.close}
-      action={{ label: 'Sichern', onClick: save, disabled: editor.busy || !title.trim() || (hasDue && !dueDate) }}
+      action={{ label: 'Sichern', onClick: save, disabled: editor.busy || !title.trim() || (hasDue && (!dueDate || (hasTime && !dueTime))) }}
     >
       <Group>
         <Field label="Titel" value={title} onInput={setTitle} placeholder="z. B. Turnbeutel packen" maxLength={120} autoFocus={!item} />
@@ -173,6 +218,32 @@ function TodoSheet({ editor, defaultAssignee }: { editor: ReturnType<typeof useE
           ))}
         </div>
       )}
+      {hasDue && (
+        <>
+          <Group footer={hasTime ? undefined : 'Ohne Uhrzeit gilt das To-Do für den ganzen Tag.'}>
+            <Toggle label="Uhrzeit" checked={hasTime} onChange={switchTime} />
+            {hasTime && <Field label="Um" type="time" value={dueTime} onInput={setDueTime} />}
+          </Group>
+          <p class="group-title">Erinnerung aufs Handy</p>
+          <div class="chips chips-wrap">
+            {options.map((o) => (
+              <button
+                type="button"
+                class={`chip${reminders.includes(o.offset) ? ' active' : ''}`}
+                aria-pressed={reminders.includes(o.offset)}
+                onClick={() => toggleReminder(o.offset)}
+              >
+                🔔 {o.label}
+              </button>
+            ))}
+          </div>
+          <p class="group-footer reminder-hint">
+            {reminders.length > 0
+              ? `${recipientText} über die ntfy-App (einrichten im Benutzermenü unter „Erinnerungen“).`
+              : 'Mehrere Erinnerungen möglich.'}
+          </p>
+        </>
+      )}
 
       <ErrorText message={editor.error} />
       {item && (
@@ -185,4 +256,11 @@ function TodoSheet({ editor, defaultAssignee }: { editor: ReturnType<typeof useE
       )}
     </Sheet>
   );
+}
+
+/** Vorschlag für die Uhrzeit: heute die nächste volle Stunde, sonst 9 Uhr */
+function defaultTime(date: string, today: string): string {
+  if (date !== today) return '09:00';
+  const next = Math.min(new Date().getHours() + 1, 23);
+  return `${String(next).padStart(2, '0')}:00`;
 }

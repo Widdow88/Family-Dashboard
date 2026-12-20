@@ -19,7 +19,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Termine | TimeTree (nur lesen) | **Kein eigener Kalender** – Termine kommen ausschließlich aus TimeTree. Offizielle API seit 12/2023 eingestellt; daher interne Web-API von TimeTree mit Login (E-Mail/Passwort aus `.env`), wie in TimeTree-Exporter. Austauschbarer Adapter (Fallback später ICS/CalDAV möglich). |
 | Einkaufsliste | Bring! | **Keine eigene Liste** – alles geht direkt in Bring!. Inoffizielle API der Bring!-App (wie `bring-api`, Basis der Home-Assistant-Integration), Login aus `.env`. Anzeigen, abhaken und hinzufügen; im Dashboard-Verlauf steht, wer es war. |
 | Schule | Schulmanager Online (nur lesen) | Hausaufgaben der Kinder (`classbook/get-homework`, letzte 7 Tage) und angekündigte Schulaufgaben/Tests (`exams/get-exams`, nächste 60 Tage; Abschnitt entfällt, wenn die Schule den Bereich nicht nutzt). Inoffizielle Web-API wie in den HA-Integrationen „Schulmanager-homeassistant“/„schulmanager-online-hass“: `POST /api/login` → JWT, `POST /api/calls`. Eltern-Login aus `.env`, ohne Zwei-Faktor. Kinder per `SCHULMANAGER_STUDENT` filtern. Abruf alle 30 min. |
-| To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
+| To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit mit optionaler Uhrzeit (aus = ganztägig), erledigt-Status. Erinnerungen pro To-Do: 1 Tag/6 Std./1 Std./10 Min. vorher, ganztägig 1 Tag vorher/am Tag um 9 Uhr (`todo_reminder_log`). |
 | PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | `GetPowerFlowRealtimeData.fcgi` alle 10 s. **Im Mittelpunkt vier große Livewerte:** Erzeugung, Akku-Ladestand (lädt/entlädt), Hausverbrauch, Einspeisung bzw. Netzbezug. Klein darunter: heute erzeugt/eingespeist, Autarkie (selbst aufsummiert, da Gen24 kein E_Day liefert). Kein Verlaufsdiagramm, keine Kosten. |
 | E-Auto Ladestand | noch offen (Auto bestellt) | **Kommt, sobald das Auto da ist** (Entscheidung der Familie). Dann Adapter je nach Auto/Wallbox, z. B. über evcc. |
 | Geburtstage | eigene Datenbank | Bewusst eigene Liste (Entscheidung der Familie), nicht aus TimeTree. Nächste Geburtstage mit Alter und „in X Tagen“. |
@@ -145,6 +145,7 @@ unraid/            Unraid-Docker-Vorlage
    ✅ Auf Unraid mit echten Zugängen in Betrieb (12/2026): Wetter, TimeTree, Bring!, Müllabfuhr (Abo-Link Landkreis Nürnberger Land), Schulmanager, Fotos, Fronius
    ✅ Danach: dunkle Kacheln im hellen Modus, gleitende Anmeldung, eigene Ansicht pro Benutzer, früher Neuversuch nach Ladefehlern
    ✅ Erinnerungen aufs Handy per ntfy (Müll, Geburtstage, Termine, To-Dos)
+   ✅ To-Dos mit Uhrzeit und eigener Erinnerung (an die zugewiesene Person, sonst an den Ersteller)
 6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude

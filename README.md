@@ -62,6 +62,12 @@ Jede Person hat ihren eigenen geheimen Kanal. Die Nachrichten laufen über den �
 Erinnerung bis zu 3 Stunden später noch; jede Erinnerung kommt höchstens einmal am Tag, und nur, wenn es
 etwas zu erinnern gibt.
 
+**Erinnerung pro To-Do:** Beim Anlegen oder Bearbeiten eines To-Dos mit Fälligkeit lässt sich eine
+**Uhrzeit** einschalten und unter „Erinnerung aufs Handy“ auswählen: 1 Tag, 6 Std., 1 Std. oder
+10 Min. vorher (mehrere möglich). Ohne Uhrzeit gilt das To-Do für den ganzen Tag; dann gibt es
+„1 Tag vorher“ und „Am Tag“, jeweils um 9 Uhr. Die Nachricht bekommt die zugewiesene Person, bei
+„Alle“ die Person, die das To-Do angelegt hat. Sie muss ntfy wie oben eingerichtet haben.
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

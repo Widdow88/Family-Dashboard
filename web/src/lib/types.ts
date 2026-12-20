@@ -106,6 +106,10 @@ export interface Todo {
   note: string | null;
   assignee: PersonRef | null;
   dueDate: string | null;
+  /** Uhrzeit „HH:MM“, null = ganztägig */
+  dueTime: string | null;
+  /** Erinnerungen in Minuten vorher (ganztägig: vor 9 Uhr am Fälligkeitstag; 0 = am Tag) */
+  reminders: number[];
   dueInDays: number | null;
   doneAt: string | null;
   doneBy: PersonRef | null;

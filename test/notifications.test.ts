@@ -4,7 +4,10 @@ import { testApp, withFamily } from './helpers.ts';
 
 type TestApp = Awaited<ReturnType<typeof testApp>>;
 let t: TestApp;
-afterEach(async () => t?.close());
+afterEach(async () => {
+  await t?.close();
+  t = undefined as unknown as TestApp;
+});
 
 const person = { id: 2, name: 'Lena', color: '#ff9500' };
 
@@ -135,5 +138,83 @@ describe('Erinnerungen verschicken', () => {
     expect(sent[0]).toContain(a.topic);
     const renewed = (await t.app.inject({ method: 'POST', url: '/api/me/notifications/topic', headers: { cookie: anna } })).json();
     expect(renewed.topic).not.toBe(a.topic);
+  });
+});
+
+import { dueTodoReminders, todoReminderMessage } from '../server/notifications/index.ts';
+
+describe('To-Do-Erinnerungen', () => {
+  const due = Date.parse('2026-12-20T13:00:00Z'); // 14:00 in Berlin
+  const min = 60_000;
+
+  it('wählt die fällige Erinnerung und schickt bei mehreren nur eine', () => {
+    expect(dueTodoReminders([60, 10], due, due - 61 * min, new Set())).toEqual({ send: null, mark: [] });
+    expect(dueTodoReminders([60, 10], due, due - 60 * min, new Set())).toEqual({ send: 60, mark: [60] });
+    expect(dueTodoReminders([60, 10], due, due - 30 * min, new Set([60]))).toEqual({ send: null, mark: [] });
+    // Kurzfristig angelegt: 1 h und 10 min schon vorbei → eine Nachricht
+    expect(dueTodoReminders([60, 10], due, due - 5 * min, new Set())).toEqual({ send: 10, mark: [10, 60] });
+    // Nach der Fälligkeit keine „vorher“-Erinnerung mehr
+    expect(dueTodoReminders([60, 10], due, due + min, new Set())).toEqual({ send: null, mark: [] });
+    // „Am Tag“ (0) darf bis zu 3 Stunden nachgeholt werden
+    expect(dueTodoReminders([0], due, due + 2 * 60 * min, new Set())).toEqual({ send: 0, mark: [0] });
+  });
+
+  it('schreibt verständliche Texte', () => {
+    const todo = { title: 'Turnbeutel', note: null, dueDate: '2026-12-20', dueTime: '14:00' };
+    expect(todoReminderMessage(todo, due, due - 10 * min, 'Europe/Berlin').message).toBe('Fällig in 10 Minuten (14:00)');
+    expect(todoReminderMessage(todo, due, due - 6 * 60 * min, 'Europe/Berlin').message).toBe('Fällig heute um 14:00');
+    expect(todoReminderMessage(todo, due, due - 24 * 60 * min, 'Europe/Berlin').message).toBe('Fällig morgen um 14:00');
+    expect(todoReminderMessage({ ...todo, dueTime: null, note: 'blauer Beutel' }, due, due - 24 * 60 * min, 'Europe/Berlin').message).toBe(
+      'Fällig morgen\nblauer Beutel',
+    );
+  });
+
+  it('erinnert die zugewiesene Person zur gewählten Zeit, einmal', async () => {
+    const sent: Record<string, unknown>[] = [];
+    t = await testApp({ now: new Date('2026-12-20T10:00:00Z'), notifyFetch: async (_u, init) => (sent.push(JSON.parse(String(init?.body))), new Response('{}')) });
+    const { anna, lena, lenaId } = await withFamily(t);
+    const lenaTopic = (await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: lena } })).json().topic;
+
+    const created = await t.app.inject({
+      method: 'POST',
+      url: '/api/todos',
+      headers: { cookie: anna },
+      payload: { title: 'Turnbeutel packen', assigneeId: lenaId, dueDate: '2026-12-20', dueTime: '14:00', reminders: [60, 10, 999] },
+    });
+    expect(created.statusCode).toBe(400); // 999 gibt es nicht
+
+    const ok = await t.app.inject({
+      method: 'POST',
+      url: '/api/todos',
+      headers: { cookie: anna },
+      payload: { title: 'Turnbeutel packen', assigneeId: lenaId, dueDate: '2026-12-20', dueTime: '14:00', reminders: [10, 60] },
+    });
+    expect(ok.statusCode).toBe(201);
+    const todo = (await t.app.inject('/api/modules/todos')).json().data.open[0];
+    expect(todo).toMatchObject({ dueTime: '14:00', reminders: [60, 10] });
+
+    await t.notifyTick();
+    expect(sent).toHaveLength(0);
+    t.setNow(new Date('2026-12-20T12:00:00Z')); // 13:00
+    await t.notifyTick();
+    await t.notifyTick();
+    expect(sent).toEqual([expect.objectContaining({ topic: lenaTopic, title: 'Turnbeutel packen', message: 'Fällig heute um 14:00' })]);
+    t.setNow(new Date('2026-12-20T12:50:00Z')); // 13:50
+    await t.notifyTick();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].message).toBe('Fällig in 10 Minuten (14:00)');
+  });
+
+  it('ganztägig: nur „1 Tag vorher“ und „am Tag“, Uhrzeit-Erinnerungen fallen weg', async () => {
+    t = await testApp();
+    const { anna } = await withFamily(t);
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/todos',
+      headers: { cookie: anna },
+      payload: { title: 'Müll trennen', dueDate: '2026-12-22', reminders: [1440, 60, 0] },
+    });
+    const todo = (await t.app.inject('/api/modules/todos')).json().data.open[0];
+    expect(todo).toMatchObject({ dueTime: null, reminders: [1440, 0] });
   });
 });
