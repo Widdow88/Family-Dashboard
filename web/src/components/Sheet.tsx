@@ -14,17 +14,21 @@ interface SheetProps {
 /** iOS-artiges Blatt: fährt von unten hoch (iPhone) bzw. erscheint mittig (iPad/Desktop). */
 export function Sheet({ title, onClose, action, closeLabel, children }: SheetProps) {
   const panel = useRef<HTMLDivElement>(null);
+  // onClose ist oft eine neue Funktion bei jedem Neuzeichnen. Nur beim Öffnen fokussieren –
+  // sonst springt der Fokus nach jedem Tastendruck aus dem Eingabefeld.
+  const close = useRef(onClose);
+  close.current = onClose;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     document.addEventListener('keydown', onKey);
     document.body.classList.add('sheet-open');
-    panel.current?.focus();
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('sheet-open');
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
