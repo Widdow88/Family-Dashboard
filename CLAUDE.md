@@ -1,0 +1,71 @@
+# CLAUDE.md – Familien-Dashboard
+
+Diese Datei beschreibt Ziel, Architektur und Regeln des Projekts für Claude Code.
+Projektsprache (UI, Doku, Commit-Messages) ist **Deutsch**; Code-Bezeichner auf Englisch.
+
+## Ziel
+
+Ein Familien-Dashboard, das **lokal zuhause** läuft und im Heimnetz von allen Geräten
+abrufbar ist: iPhone, iPad, Wand-Tablet, PC, Smart-TV und sonstige IoT-Geräte.
+Es zeigt auf einen Blick, was für die Familie heute und in den nächsten Tagen wichtig ist.
+
+## Funktionen (Module)
+
+Jede Kachel ist ein eigenes Modul mit eigener Datenquelle. Fällt eine Quelle aus,
+zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
+
+| Modul | Datenquelle | Hinweise |
+|---|---|---|
+| Termine | TimeTree | Keine offizielle öffentliche API mehr. Ansatz: inoffizieller Web-Login (Zugangsdaten in `.env`) bzw. Export nach ICS. Als austauschbaren Adapter bauen, damit später auch ICS/CalDAV möglich ist. |
+| Einkaufsliste | Bring! | Inoffizielle API (Login mit E-Mail/Passwort aus `.env`). Liste anzeigen, optional abhaken. |
+| To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
+| PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | z. B. `http://<wechselrichter>/solar_api/v1/GetPowerFlowRealtimeData.fcgi`: PV-Leistung, Hausverbrauch, Netzbezug/-einspeisung, Speicher-Ladestand (SoC). Tageswerte/Verlauf als Diagramm. |
+| E-Auto Ladestand | noch offen (Auto bestellt) | Modul als Platzhalter mit generischem Adapter-Interface anlegen, standardmäßig deaktiviert. |
+| Geburtstage | eigene Datenbank | Nächste Geburtstage mit Alter und „in X Tagen“. |
+| Wetter | Open-Meteo (kein API-Key) | Aktuell, stündlich, 5-Tage-Vorschau. Standort per `.env`. |
+| Countdowns | eigene Datenbank | Tage bis Urlaub oder anderen Terminen, zählt täglich runter. |
+| Spruch des Tages | lokale JSON-Liste | Witz, Spruch oder Familienmotto, pro Tag gleich (deterministisch nach Datum), familienfreundlich. |
+| Müllabfuhr | ICS-URL/Datei der Gemeinde | Welche Tonne als Nächstes rausmuss, Hervorhebung am Vorabend. |
+| Strompreis & Verbrauch | Tibber API oder aWATTar (dynamischer Preis) + Fronius-Smartmeter | Aktueller Preis, günstigste Stunden, Hinweis „jetzt waschen/laden lohnt sich“ (kombiniert mit PV-Überschuss). |
+| Fotos | lokaler Ordner (Volume) | Diashow mit Familienfotos. |
+| Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
+
+### Ideen für später
+- Feiertage und Schulferien des Bundeslands (z. B. ferien-api.de)
+- Nachtmodus / gedimmte Ansicht für Wand-Tablets (zeitgesteuert)
+- Pro-Person-Ansicht (Filter auf eigene Termine/To-Dos)
+- Wochen-Essensplan, ÖPNV-Abfahrten
+
+## Architektur
+
+- **Betrieb:** Docker-Container auf NAS/Heimserver, gestartet per `docker compose`.
+  Ein Container für das ganze Dashboard; Daten in einem Volume (`./data`).
+- **Backend:** Node.js (TypeScript). Holt Daten aus externen Quellen, cacht sie
+  serverseitig (pro Modul eigenes Intervall) und stellt eine JSON-API unter `/api/...` bereit.
+  Zugangsdaten bleiben **ausschließlich im Backend**; der Browser sieht nie Tokens/Passwörter.
+- **Datenbank:** SQLite für alles, was im Dashboard selbst gepflegt wird
+  (To-Dos, Geburtstage, Countdowns, Pinnwand).
+- **Frontend:** Web-App / PWA, responsive für iPhone, iPad und große Bildschirme,
+  „Zum Home-Bildschirm“ auf iOS möglich. Automatische Aktualisierung ohne Neuladen.
+  Hell/Dunkel-Modus. Muss auch auf älteren iPads (Safari) funktionieren.
+- **Module:** Jedes Modul = Backend-Adapter (`fetch` + Cache) + Frontend-Kachel.
+  Module per Konfiguration aktivierbar/deaktivierbar.
+- **Netzwerk:** Nur im Heimnetz erreichbar, kein Port-Forwarding ins Internet.
+  Zugriff von unterwegs, wenn überhaupt, nur über VPN (z. B. WireGuard/Tailscale).
+
+## Konfiguration & Geheimnisse
+
+- Alle Zugangsdaten und Hosts kommen aus `.env` (wird **nie** committet, steht in `.gitignore`).
+- `.env.example` mit allen Variablen (ohne echte Werte) wird gepflegt und committet,
+  z. B. `TIMETREE_EMAIL`, `TIMETREE_PASSWORD`, `BRING_EMAIL`, `BRING_PASSWORD`,
+  `FRONIUS_HOST`, `TIBBER_TOKEN`, `WEATHER_LAT`, `WEATHER_LON`, `WASTE_ICS_URL`.
+- Keine Zugangsdaten in Code, Logs, Commits oder Fehlermeldungen ans Frontend.
+
+## Arbeitsregeln für Claude
+
+- Neue Datenquellen immer als eigenes Modul mit klar getrenntem Adapter bauen.
+- Inoffizielle APIs (TimeTree, Bring) können jederzeit brechen: Fehler abfangen,
+  letzten Cache-Stand mit Zeitstempel anzeigen.
+- Externe APIs schonend abfragen (Caching, sinnvolle Intervalle, z. B. PV 10 s, Wetter 15 min, Bring 1 min).
+- Abhängigkeiten sparsam halten; keine Cloud-Dienste voraussetzen, die nicht nötig sind.
+- Vor dem Commit: Build und Tests laufen lassen, sobald vorhanden.

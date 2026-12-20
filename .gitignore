@@ -1,0 +1,29 @@
+# Umgebungsvariablen / Zugangsdaten – niemals committen
+.env
+.env.*
+!.env.example
+*.env
+
+# Abhängigkeiten & Builds
+node_modules/
+dist/
+build/
+.cache/
+
+# Lokale Daten (SQLite, Fotos, Logs)
+data/
+*.sqlite
+*.sqlite3
+*.db
+photos/
+logs/
+*.log
+
+# Betriebssystem & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Claude Code lokale Einstellungen
+.claude/settings.local.json
