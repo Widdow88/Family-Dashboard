@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/database.ts';
@@ -12,6 +13,9 @@ export interface ModuleContext {
   /** Lädt das Modul neu und benachrichtigt alle Dashboards (nach Änderungen). */
   refresh: () => Promise<void>;
   now: () => Date;
+  /** Interne Ereignisse zwischen Modulen und Erinnerungen (z. B. „doorbell“ beim Klingeln) */
+  bus?: EventEmitter;
+  log?: { warn: (obj: object, msg: string) => void; info: (obj: object, msg: string) => void };
 }
 
 /**
@@ -29,6 +33,11 @@ export interface DashboardModule<T = unknown> {
   isConfigured?: (ctx: ModuleContext) => boolean | string;
   load: (ctx: ModuleContext) => Promise<T> | T;
   routes?: (app: FastifyInstance, ctx: ModuleContext) => void;
+  /**
+   * Hintergrund-Verbindung (z. B. Türklingel lauscht auf Ereignisse). Startet nach dem ersten Laden,
+   * nur wenn das Modul eingerichtet ist; die zurückgegebene Funktion beendet sie wieder.
+   */
+  start?: (ctx: ModuleContext) => () => void;
 }
 
 /** Fehler mit einer Meldung, die in der Kachel angezeigt werden darf (nie mit Zugangsdaten). */
@@ -55,6 +64,8 @@ interface Entry {
   running: Promise<void> | null;
   /** Einmaliger früher Neuversuch nach einem Fehler */
   retry: NodeJS.Timeout | null;
+  /** Beendet die Hintergrund-Verbindung (`start`) */
+  stopBackground: (() => void) | null;
 }
 
 /** Nach einem Fehler früher erneut versuchen, statt bis zum nächsten regulären Abruf zu warten. */
@@ -83,6 +94,7 @@ export class ModuleRegistry {
       timer: null,
       running: null,
       retry: null,
+      stopBackground: null,
       state: { id: module.id, title: module.title, status: 'loading', data: null, updatedAt: null, message: null },
     });
     return ctx;
@@ -107,6 +119,10 @@ export class ModuleRegistry {
     for (const entry of this.entries.values()) {
       entry.timer = setInterval(() => void this.refresh(entry.module.id), entry.module.intervalMs);
       entry.timer.unref();
+      const { module, ctx } = entry;
+      if (module.start && (module.isConfigured ? module.isConfigured(ctx) : true) === true) {
+        entry.stopBackground = module.start(ctx);
+      }
     }
   }
 
@@ -114,8 +130,10 @@ export class ModuleRegistry {
     for (const entry of this.entries.values()) {
       if (entry.timer) clearInterval(entry.timer);
       if (entry.retry) clearTimeout(entry.retry);
+      entry.stopBackground?.();
       entry.timer = null;
       entry.retry = null;
+      entry.stopBackground = null;
     }
   }
 

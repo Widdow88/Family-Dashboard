@@ -155,4 +155,14 @@ export const migrations: string[] = [
     PRIMARY KEY (todo_id, offset_min, due_at)
   );
   `,
+
+  // 8: Türklingel – wann es geklingelt hat (Bild liegt als <id>.jpg im Datenordner unter doorbell/)
+  `
+  CREATE TABLE doorbell_rings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    photo INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX doorbell_rings_at ON doorbell_rings (at);
+  `,
 ];

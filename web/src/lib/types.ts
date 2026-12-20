@@ -198,3 +198,8 @@ export interface PhotosData {
   /** date = Aufnahmetag (YYYY-MM-DD), yearsAgo 0 bei Zufallsbildern */
   slides: { id: string; album: string; date: string; yearsAgo: number }[];
 }
+
+export interface DoorbellData {
+  /** Neueste zuerst; at = Zeitpunkt (ISO), photo = Bild unter /api/doorbell/<id>.jpg */
+  rings: { id: number; at: string; photo: boolean }[];
+}

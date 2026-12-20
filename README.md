@@ -68,6 +68,19 @@ etwas zu erinnern gibt.
 „1 Tag vorher“ und „Am Tag“, jeweils um 9 Uhr. Die Nachricht bekommt die zugewiesene Person, bei
 „Alle“ die Person, die das To-Do angelegt hat. Sie muss ntfy wie oben eingerichtet haben.
 
+**Türklingel (2N IP Verso):** Klingelt es, macht das Dashboard sofort ein Bild mit der Kamera der
+Klingel, zeigt es in der Kachel „Haustür“ (mit den letzten Besuchen) und schickt es allen aufs Handy,
+die unter „Erinnerungen“ den Schalter „Türklingel“ eingeschaltet haben. Einrichten:
+1. In der Weboberfläche der Klingel unter *Dienste → HTTP API* die Dienste **System** und **Kamera**
+   (und, falls aufgeführt, **Protokoll/Logging**) einschalten, am besten verschlüsselt mit Digest-Anmeldung.
+2. Dort unter *Benutzerkonten* einen eigenen Benutzer anlegen, z. B. `dashboard`, und ihm bei diesen
+   Diensten nur **Überwachen** geben (kein „Steuern“ – das Dashboard öffnet keine Türen).
+   Fehlen Rechte, steht das in der Kachel.
+3. In Unraid `DOORBELL_HOST` (IP der Klingel), `DOORBELL_USER` und `DOORBELL_PASSWORD` eintragen.
+
+Die Bilder werden im Datenordner unter `doorbell/` gespeichert (die letzten 50 Besuche). Für die
+Nachricht aufs Handy gehen sie über den ntfy-Server (ntfy.sh löscht Anhänge nach wenigen Stunden).
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

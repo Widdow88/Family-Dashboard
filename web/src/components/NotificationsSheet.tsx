@@ -4,11 +4,13 @@ import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
 
 type Kind = 'waste' | 'birthdays' | 'calendar' | 'todos';
-type Rules = Record<Kind, { enabled: boolean; time: string }>;
+type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean } };
 interface Settings {
   server: string;
   topic: string;
   rules: Rules;
+  /** Türklingel eingerichtet? */
+  doorbell: boolean;
 }
 
 const KINDS: { kind: Kind; label: string; hint: string }[] = [
@@ -84,6 +86,7 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const setDoorbell = (enabled: boolean) => rules && setRules({ ...rules, doorbell: { enabled } });
   const update = (kind: Kind, change: Partial<Rules[Kind]>) => rules && setRules({ ...rules, [kind]: { ...rules[kind], ...change } });
   const customServer = settings && settings.server !== 'https://ntfy.sh';
 
@@ -113,6 +116,12 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
           <button type="button" class="row row-button accent" disabled={testState === 'sending'} onClick={() => void sendTest()}>
             {testState === 'sent' ? 'Test-Nachricht gesendet ✓' : testState === 'sending' ? 'Sende …' : 'Test-Nachricht senden'}
           </button>
+        </Group>
+      )}
+
+      {rules && settings?.doorbell && (
+        <Group footer="Sofort, wenn jemand an der Haustür klingelt – mit Bild der Türkamera.">
+          <Toggle label="🔔 Türklingel" checked={rules.doorbell?.enabled ?? false} onChange={setDoorbell} />
         </Group>
       )}
 

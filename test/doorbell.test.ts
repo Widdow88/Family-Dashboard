@@ -1,0 +1,262 @@
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TwoNClient, digestHeader, isRing, parseChallenge, pickResolution } from '../server/modules/doorbell/twon.ts';
+import { doorbellModule } from '../server/modules/doorbell/index.ts';
+import { doorbellMessage, parseRules } from '../server/notifications/index.ts';
+import { doorbellUrl } from '../server/config.ts';
+import { testApp, withFamily } from './helpers.ts';
+
+const md5 = (s: string) => createHash('md5').update(s).digest('hex');
+/** Kleinstes gültiges JPEG-ähnliches Bild (Inhalt egal, nur Typ und Größe zählen) */
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7), Buffer.from([0xff, 0xd9])]);
+
+/**
+ * Nachgebaute 2N-Klingel: Digest-Anmeldung (wie ab Werk), Ereignis-Abo mit Long-Polling, Kamera.
+ * `ring()` legt ein KeyPressed-Ereignis in die Warteschlange.
+ */
+function fake2N(opts: { scheme?: 'digest' | 'basic'; user?: string; password?: string } = {}) {
+  const scheme = opts.scheme ?? 'digest';
+  const user = opts.user ?? 'dashboard';
+  const password = opts.password ?? 'geheim';
+  const realm = 'HTTP API';
+  const nonce = 'abc123';
+  const queue: object[] = [];
+  const waiting: (() => void)[] = [];
+  const calls: string[] = [];
+  let subscribed = 0;
+
+  const authorized = (header: string | undefined, uri: string): boolean => {
+    if (!header) return false;
+    if (scheme === 'basic') return header === `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+    const p = parseChallenge(header)?.params ?? {};
+    if (p.username !== user || p.uri !== uri || p.nonce !== nonce) return false;
+    const ha1 = md5(`${user}:${realm}:${password}`);
+    const ha2 = md5(`GET:${uri}`);
+    return p.response === md5(`${ha1}:${nonce}:${p.nc}:${p.cnonce}:${p.qop}:${ha2}`);
+  };
+
+  const server: Server = createServer((req, res) => {
+    const url = new URL(req.url!, 'http://x');
+    if (!authorized(req.headers.authorization, req.url!)) {
+      res.writeHead(401, {
+        'WWW-Authenticate': scheme === 'digest' ? `Digest realm="${realm}", nonce="${nonce}", qop="auth", algorithm=MD5` : `Basic realm="${realm}"`,
+      });
+      return res.end();
+    }
+    calls.push(url.pathname);
+    const json = (result: object) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, result }));
+    };
+    switch (url.pathname) {
+      case '/api/log/caps':
+        return json({ events: ['KeyPressed', 'CallStateChanged', 'CodeEntered'] });
+      case '/api/log/subscribe':
+        subscribed++;
+        expect(url.searchParams.get('filter')).toBe('KeyPressed,CallStateChanged');
+        return json({ id: 7 });
+      case '/api/log/pull': {
+        const send = () => json({ events: queue.splice(0) });
+        if (queue.length) return send();
+        const timer = setTimeout(send, Math.min(Number(url.searchParams.get('timeout')) * 1000, 300));
+        waiting.push(() => {
+          clearTimeout(timer);
+          send();
+        });
+        return;
+      }
+      case '/api/log/unsubscribe':
+        return json({});
+      case '/api/camera/caps':
+        return json({
+          jpegResolution: [
+            { width: 320, height: 240 },
+            { width: 1280, height: 960 },
+            { width: 640, height: 480 },
+          ],
+          sources: [{ source: 'internal' }],
+        });
+      case '/api/camera/snapshot':
+        expect(url.searchParams.get('width')).toBe('1280');
+        res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+        return res.end(JPEG);
+      default:
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: { code: 2, description: 'invalid request path' } }));
+    }
+  });
+
+  return {
+    server,
+    calls,
+    get subscribed() {
+      return subscribed;
+    },
+    async start() {
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+      return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    },
+    ring(event: object = { id: 1, utcTime: 1, event: 'KeyPressed', params: { key: '%1' } }) {
+      queue.push(event);
+      waiting.splice(0).forEach((w) => w());
+    },
+    close: () => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r()))),
+  };
+}
+
+const waitFor = async (check: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error('Zeitüberschreitung beim Warten');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+};
+
+let cleanup: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const c of cleanup.reverse()) await c();
+  cleanup = [];
+});
+
+describe('2N-Schnittstelle', () => {
+  it('erkennt Klingeltasten, aber keine Ziffern der Tastatur', () => {
+    expect(isRing({ event: 'KeyPressed', params: { key: '%1' } })).toBe(true);
+    expect(isRing({ event: 'KeyPressed', params: { key: '%12' } })).toBe(true);
+    expect(isRing({ event: 'KeyPressed', params: { key: '5' } })).toBe(false);
+    expect(isRing({ event: 'KeyPressed', params: { key: '#' } })).toBe(false);
+    expect(isRing({ event: 'CallStateChanged', params: { direction: 'outgoing', state: 'ringing' } })).toBe(true);
+    expect(isRing({ event: 'CallStateChanged', params: { direction: 'incoming', state: 'ringing' } })).toBe(false);
+    expect(isRing({ event: 'CallStateChanged', params: { direction: 'outgoing', state: 'terminated' } })).toBe(false);
+  });
+
+  it('wählt die größte Auflösung bis 1280 px', () => {
+    expect(pickResolution({ resolutions: [{ width: 160, height: 120 }, { width: 1280, height: 960 }, { width: 1920, height: 1080 }], sources: [] })).toEqual({ width: 1280, height: 960 });
+    expect(pickResolution({ resolutions: [], sources: [] })).toEqual({ width: 640, height: 480 });
+  });
+
+  it('baut Digest-Antworten nach RFC 7616 (Beispiel aus RFC 2617)', () => {
+    const header = digestHeader(
+      { realm: 'testrealm@host.com', nonce: 'dcd98b7102dd2f0e8b11d0f600bfb0c093', qop: 'auth,auth-int', opaque: '5ccc069c403ebaf9f0171e9517f40e41' },
+      'Mufasa',
+      'Circle Of Life',
+      '/dir/index.html',
+      1,
+      '0a4f113b',
+    );
+    expect(header).toContain('response="6629fae49393a05397450978507c4ef1"');
+    expect(header).toContain('nc=00000001');
+  });
+
+  it('meldet sich per Digest an und holt das Kamerabild', async () => {
+    const dev = fake2N();
+    const url = await dev.start();
+    cleanup.push(dev.close);
+    const client = new TwoNClient(url, 'dashboard', 'geheim');
+    const caps = await client.cameraCaps();
+    expect(caps.sources).toEqual(['internal']);
+    expect((await client.snapshot(1280, 960, 'internal')).equals(JPEG)).toBe(true);
+  });
+
+  it('meldet sich auch per Basic an', async () => {
+    const dev = fake2N({ scheme: 'basic' });
+    const url = await dev.start();
+    cleanup.push(dev.close);
+    const client = new TwoNClient(url, 'dashboard', 'geheim');
+    expect(await client.logCaps()).toContain('KeyPressed');
+  });
+
+  it('sagt klar, wenn das Passwort falsch ist', async () => {
+    const dev = fake2N();
+    const url = await dev.start();
+    cleanup.push(dev.close);
+    const client = new TwoNClient(url, 'dashboard', 'falsch');
+    await expect(client.subscribe(['KeyPressed'])).rejects.toThrow(/Anmeldung an der Türklingel fehlgeschlagen/);
+  });
+
+  it('ergänzt https:// bei der Adresse', () => {
+    expect(doorbellUrl('192.168.178.60')).toBe('https://192.168.178.60');
+    expect(doorbellUrl('http://192.168.178.60/')).toBe('http://192.168.178.60');
+    expect(doorbellUrl('')).toBe('');
+  });
+});
+
+describe('Türklingel im Dashboard', () => {
+  it('ohne Zugang: Kachel „nicht eingerichtet“', async () => {
+    const t = await testApp({ modules: [doorbellModule] });
+    cleanup.push(t.close);
+    expect(t.registry.get('doorbell')?.status).toBe('unconfigured');
+  });
+
+  it('klingeln → Bild gespeichert, Kachel aktualisiert, Nachricht mit Bild an alle mit eingeschalteter Klingel', async () => {
+    const dev = fake2N();
+    const url = await dev.start();
+    const dataDir = mkdtempSync(join(tmpdir(), 'fd-doorbell-'));
+    cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    cleanup.push(dev.close);
+
+    const sent: { url: string; method?: string; body: unknown }[] = [];
+    const t = await testApp({
+      modules: [doorbellModule],
+      env: { DATA_DIR: dataDir, DOORBELL_HOST: url, DOORBELL_USER: 'dashboard', DOORBELL_PASSWORD: 'geheim' },
+      notifyFetch: async (u, init) => {
+        sent.push({ url: u, method: init?.method, body: init?.body });
+        return new Response('{}', { status: 200 });
+      },
+    });
+    cleanup.unshift(t.close); // App vor dem Gerät beenden
+    const { anna, lena } = await withFamily(t);
+
+    // Anna schaltet die Klingel ein, Lena nicht
+    const settings = (await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: anna } })).json();
+    expect(settings.doorbell).toBe(true);
+    await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: lena } });
+    const put = await t.app.inject({
+      method: 'PUT',
+      url: '/api/me/notifications',
+      headers: { cookie: anna },
+      payload: { rules: { ...settings.rules, doorbell: { enabled: true } } },
+    });
+    expect(put.json().rules.doorbell.enabled).toBe(true);
+
+    await waitFor(() => dev.subscribed === 1);
+    dev.ring();
+    // Taste + Anruf direkt danach zählen als ein Klingeln
+    dev.ring({ id: 2, utcTime: 1, event: 'CallStateChanged', params: { direction: 'outgoing', state: 'ringing', session: 3 } });
+    await waitFor(() => sent.length >= 1);
+    await new Promise((r) => setTimeout(r, 300));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].method).toBe('PUT');
+    expect(sent[0].url).toContain(`/${settings.topic}?`);
+    expect(decodeURIComponent(sent[0].url)).toContain('title=Es+klingelt+an+der+Haustür');
+    expect(sent[0].url).toContain('filename=haustuer.jpg');
+    expect(Buffer.from(sent[0].body as Uint8Array).equals(JPEG)).toBe(true);
+
+    const state = (await t.app.inject({ method: 'GET', url: '/api/modules/doorbell' })).json();
+    expect(state.status).toBe('ok');
+    expect(state.data.rings).toHaveLength(1);
+    const ring = state.data.rings[0];
+    expect(ring.photo).toBe(true);
+    const img = await t.app.inject({ method: 'GET', url: `/api/doorbell/${ring.id}.jpg` });
+    expect(img.statusCode).toBe(200);
+    expect(img.headers['content-type']).toBe('image/jpeg');
+    expect(img.rawPayload.equals(JPEG)).toBe(true);
+    expect((await t.app.inject({ method: 'GET', url: '/api/doorbell/999.jpg' })).statusCode).toBe(404);
+  });
+
+  it('Klingel-Text und Regeln', () => {
+    expect(doorbellMessage(new Date('2026-12-20T13:32:00Z'), 'Europe/Berlin')).toEqual({
+      title: 'Es klingelt an der Haustür',
+      message: '14:32 Uhr',
+      tags: ['bell'],
+      priority: 4,
+    });
+    expect(parseRules(null).doorbell.enabled).toBe(false);
+    expect(parseRules('{"doorbell":{"enabled":true}}').doorbell.enabled).toBe(true);
+  });
+});

@@ -1,5 +1,6 @@
 import { HttpError } from './core/http.ts';
 import { existsSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -29,6 +30,8 @@ export interface App {
   events: EventHub;
   /** Erinnerungen jetzt prüfen und verschicken (läuft sonst jede Minute von selbst) */
   notifyTick: () => Promise<void>;
+  /** Interne Ereignisse (z. B. „doorbell“) */
+  bus: EventEmitter;
 }
 
 const WEB_ROOT = fileURLToPath(new URL('../dist/web/', import.meta.url));
@@ -40,7 +43,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, disableRequestLogging: true });
   const events = new EventHub();
   const audit = new AuditLog(db, now);
-  const registry = new ModuleRegistry({ config, db, audit, now }, events, app.log);
+  const bus = new EventEmitter();
+  const registry = new ModuleRegistry({ config, db, audit, now, bus, log: app.log }, events, app.log);
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
     const status = err.statusCode ?? 500;
@@ -56,7 +60,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/photos/')) reply.header('Cache-Control', 'no-store');
+    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/photos/') && !req.url.startsWith('/api/doorbell/')) reply.header('Cache-Control', 'no-store');
   });
 
   registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays });
@@ -66,7 +70,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     if (ctx && module.routes) module.routes(app, ctx);
   }
 
-  const notify = registerNotifications(app, { db, config, registry, now, log: app.log, fetch: opts.notifyFetch });
+  const notify = registerNotifications(app, { db, config, registry, bus, now, log: app.log, fetch: opts.notifyFetch });
 
   app.get('/api/health', async () => ({ ok: true }));
 
@@ -102,5 +106,5 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     events.close();
   });
 
-  return { app, registry, events, notifyTick: notify.tick };
+  return { app, registry, events, bus, notifyTick: notify.tick };
 }

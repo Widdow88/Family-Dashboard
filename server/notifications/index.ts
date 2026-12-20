@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { EventEmitter } from 'node:events';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/database.ts';
@@ -10,6 +11,7 @@ import type { WasteData } from '../modules/waste/index.ts';
 import type { BirthdaysData } from '../modules/birthdays/index.ts';
 import type { CalendarData } from '../modules/calendar/index.ts';
 import { ALL_DAY_TIME, parseReminders, type TodosData } from '../modules/todos/index.ts';
+import type { RingEvent } from '../modules/doorbell/index.ts';
 
 /**
  * Erinnerungen aufs Handy über ntfy (App für iPhone/Android, kein Konto nötig).
@@ -25,13 +27,17 @@ export interface Rule {
   time: string;
 }
 
-export type Rules = Record<ReminderKind, Rule>;
+export type Rules = Record<ReminderKind, Rule> & {
+  /** Türklingel: sofort beim Klingeln, mit Bild (keine Uhrzeit) */
+  doorbell: { enabled: boolean };
+};
 
 export const DEFAULT_RULES: Rules = {
   waste: { enabled: false, time: '18:00' },
   birthdays: { enabled: false, time: '07:00' },
   calendar: { enabled: false, time: '07:00' },
   todos: { enabled: false, time: '07:00' },
+  doorbell: { enabled: false },
 };
 
 /** Verpasste Erinnerungen (z. B. Container-Neustart) werden bis zu so lange danach noch verschickt. */
@@ -42,6 +48,8 @@ export interface Message {
   title: string;
   message: string;
   tags: string[];
+  /** ntfy-Priorität 1–5 (Standard 3); 4 = „hoch“, klingelt auch bei Fokus-Einstellungen eher durch */
+  priority?: number;
 }
 
 interface Sources {
@@ -109,7 +117,10 @@ export function parseRules(raw: string | null): Rules {
   } catch {
     stored = {};
   }
-  return Object.fromEntries(KINDS.map((k) => [k, { ...DEFAULT_RULES[k], ...(stored[k] ?? {}) }])) as Rules;
+  return {
+    ...Object.fromEntries(KINDS.map((k) => [k, { ...DEFAULT_RULES[k], ...(stored[k] ?? {}) }])),
+    doorbell: { enabled: stored.doorbell?.enabled === true },
+  } as Rules;
 }
 
 function validRules(body: unknown): Rules {
@@ -122,6 +133,8 @@ function validRules(body: unknown): Rules {
     }
     rules[kind] = { enabled: r.enabled, time: r.time };
   }
+  const door = (b.doorbell ?? {}) as Record<string, unknown>;
+  rules.doorbell = { enabled: door.enabled === true };
   return rules;
 }
 
@@ -175,10 +188,28 @@ export async function sendNtfy(fetchFn: Fetch, baseUrl: string, topic: string, m
   const res = await fetchFn(baseUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic, title: msg.title, message: msg.message, tags: msg.tags }),
+    body: JSON.stringify({ topic, title: msg.title, message: msg.message, tags: msg.tags, ...(msg.priority ? { priority: msg.priority } : {}) }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`ntfy antwortet mit HTTP ${res.status}`);
+}
+
+/** Nachricht mit Bild als Anhang (ntfy zeigt es direkt in der Mitteilung). */
+export async function sendNtfyPhoto(fetchFn: Fetch, baseUrl: string, topic: string, msg: Message, jpeg: Buffer, filename = 'haustuer.jpg'): Promise<void> {
+  const q = new URLSearchParams({ title: msg.title, message: msg.message, tags: msg.tags.join(','), filename });
+  if (msg.priority) q.set('priority', String(msg.priority));
+  const res = await fetchFn(`${baseUrl}/${encodeURIComponent(topic)}?${q}`, {
+    method: 'PUT',
+    body: new Uint8Array(jpeg),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`ntfy antwortet mit HTTP ${res.status}`);
+}
+
+/** Text beim Klingeln, z. B. „Heute um 14:32 Uhr“ */
+export function doorbellMessage(at: Date, timeZone: string): Message {
+  const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(at);
+  return { title: 'Es klingelt an der Haustür', message: `${time} Uhr`, tags: ['bell'], priority: 4 };
 }
 
 interface SettingsRow {
@@ -195,6 +226,8 @@ export interface NotifyOptions {
   config: Config;
   registry: ModuleRegistry;
   now: () => Date;
+  /** Interne Ereignisse, hier: „doorbell“ beim Klingeln */
+  bus?: EventEmitter;
   log: { warn: (obj: object, msg: string) => void; info: (obj: object, msg: string) => void };
   fetch?: Fetch;
 }
@@ -216,7 +249,14 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     return created;
   };
 
-  const view = (row: SettingsRow) => ({ server: config.notify.ntfyUrl, topic: row.topic, rules: parseRules(row.rules) });
+  const doorbellReady = () => registry.get('doorbell') !== undefined && registry.get('doorbell')?.status !== 'unconfigured';
+  const view = (row: SettingsRow) => ({
+    server: config.notify.ntfyUrl,
+    topic: row.topic,
+    rules: parseRules(row.rules),
+    /** Ist eine Türklingel eingerichtet? Sonst blendet die Oberfläche die Einstellung aus. */
+    doorbell: doorbellReady(),
+  });
 
   app.get('/api/me/notifications', async (req) => view(settingsOf(requireUser(req).id)));
 
@@ -338,6 +378,34 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     }
   }
 
+  /** Beim Klingeln sofort an alle, die das eingeschaltet haben – mit Bild, wenn die Kamera eins geliefert hat. */
+  async function onRing(ring: RingEvent): Promise<void> {
+    const rows = db.prepare('SELECT * FROM notification_settings').all() as unknown as SettingsRow[];
+    const msg = doorbellMessage(ring.at, config.timeZone);
+    await Promise.all(
+      rows
+        .filter((row) => parseRules(row.rules).doorbell.enabled)
+        .map(async (row) => {
+          try {
+            if (ring.photo) {
+              try {
+                await sendNtfyPhoto(fetchFn, config.notify.ntfyUrl, row.topic, msg, ring.photo);
+                return;
+              } catch (err) {
+                // z. B. Anhänge auf dem ntfy-Server abgeschaltet → wenigstens die Nachricht ohne Bild
+                log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Bild nicht verschickt, sende ohne Bild');
+              }
+            }
+            await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
+          } catch (err) {
+            log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Nachricht nicht verschickt');
+          }
+        }),
+    );
+  }
+  const ringListener = (ring: RingEvent) => void onRing(ring);
+  opts.bus?.on('doorbell', ringListener);
+
   let running = false;
   const timer = setInterval(() => {
     if (running) return;
@@ -347,7 +415,10 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
       .finally(() => (running = false));
   }, 60_000);
   timer.unref();
-  app.addHook('onClose', async () => clearInterval(timer));
+  app.addHook('onClose', async () => {
+    clearInterval(timer);
+    opts.bus?.off('doorbell', ringListener);
+  });
 
-  return { tick };
+  return { tick, onRing };
 }

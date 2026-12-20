@@ -29,6 +29,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Müllabfuhr | ICS-URL/Datei der Gemeinde | Welche Tonne als Nächstes rausmuss, Hervorhebung am Vorabend. |
 | Strom-Hinweis | Fronius-Livewerte | Kein dynamischer Tarif (Festpreis), Kosten/Ersparnis sind der Familie nicht wichtig → keine Preise. Nur ein kurzer Hinweis bei viel PV-Überschuss („guter Zeitpunkt für Wäsche“). Zwei Tarife (Hausstrom + Wärmepumpe) in **Kaskadenschaltung**, WP hat eigenen Zähler, aber keinen Fronius-Smartmeter → Hausverbrauch enthält die Wärmepumpe. |
 | Fotos | Fotoordner auf der **Synology**, auf Unraid per Unassigned Devices (SMB/NFS) eingebunden → `/photos` (nur lesend) | Diashow **„An diesem Tag“**: Fotos vom heutigen Kalendertag aus den Vorjahren („Heute vor 3 Jahren · Album“), gibt es keine → Zufallsauswahl aus dem ganzen Ordner (keine Ausweichsuche über Nachbartage, Entscheidung der Familie). 12 s, Überblenden, Vollbild. Album = Ordnername, Aufnahmetag aus EXIF (sonst Dateidatum), `@eaDir` wird übersprungen. Kachel unsichtbar, solange kein Ordner eingebunden ist. Amazon Photos nicht (keine offene Schnittstelle). |
+| Türklingel („Haustür“) | 2N IP Verso, HTTP-API im Heimnetz (`DOORBELL_HOST/USER/PASSWORD`; Gold-Lizenz vorhanden) | Lauscht dauerhaft per `/api/log/subscribe` + Long-Polling `/api/log/pull` (wie die HA-Integration „ha-2N-intercom“) auf `KeyPressed` (Ruftasten `%1`…) bzw. ausgehenden `CallStateChanged` = ringing; mehrfach innerhalb 30 s = einmal. Dann sofort `/api/camera/snapshot` (größte Auflösung bis 1280 px aus `camera/caps`), Bild unter `/data/doorbell/<id>.jpg`, Tabelle `doorbell_rings` (letzte 50). Anmeldung Digest oder Basic, https ohne Zertifikatsprüfung (selbst ausgestellt). Kachel zeigt letztes Bild + frühere Besuche, unsichtbar ohne Zugang. Erinnerung „Türklingel“ (ohne Uhrzeit) schickt das Bild per ntfy-Anhang (PUT, Priorität hoch), ohne Bild als normale Nachricht. Die 4 weiteren Kameras: noch offen (Marke klären). |
 | Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
 | Erinnerungen | ntfy (App, `NTFY_URL`, Standard ntfy.sh) | **Wichtigste Funktion für die Familie.** Pro Benutzer eigener geheimer Kanal und eigene Regeln (Benutzermenü → „Erinnerungen“): Müll am Vorabend, Geburtstage am Morgen, Termine des Tages, eigene fällige To-Dos, jeweils mit Uhrzeit. Prüfung jede Minute, höchstens einmal pro Tag (`notification_log`), verpasste bis 3 h nachholen, Fehler → nächste Minute erneut. Kein Web-Push, da das Dashboard ohne HTTPS läuft. Code: `server/notifications/`. |
 
@@ -122,6 +123,7 @@ server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Strip
   auth/            Benutzer, PIN, Sitzungen
   db/              SQLite-Migrationen (nur anhängen, nie ändern)
   modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
+                   (optional `start(ctx)` für Hintergrund-Verbindungen, Ereignisse über `ctx.bus`)
   notifications/   Erinnerungen per ntfy (Regeln pro Benutzer, Zeitplan, Versand)
 web/src/           Oberfläche (Preact + Vite)
   tiles/           eine Kachel pro Modul; registrieren in App.tsx (TILES)
@@ -146,6 +148,7 @@ unraid/            Unraid-Docker-Vorlage
    ✅ Danach: dunkle Kacheln im hellen Modus, gleitende Anmeldung, eigene Ansicht pro Benutzer, früher Neuversuch nach Ladefehlern
    ✅ Erinnerungen aufs Handy per ntfy (Müll, Geburtstage, Termine, To-Dos)
    ✅ To-Dos mit Uhrzeit und eigener Erinnerung (an die zugewiesene Person, sonst an den Ersteller)
+   ✅ Türklingel 2N IP Verso: Bild beim Klingeln (Kachel „Haustür“ + ntfy mit Bild)
 6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude

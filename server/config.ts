@@ -51,6 +51,13 @@ export interface Config {
     /** Nur für Konten mit mehreren Schulen */
     institutionId: number | null;
   };
+  doorbell: {
+    /** Adresse der 2N-Türsprechstelle, z. B. 192.168.178.60 (ohne Schema = https) */
+    url: string;
+    /** Benutzer der 2N-HTTP-API (Rechte: Kamera und System/Ereignisse überwachen) */
+    user: string;
+    password: string;
+  };
   /** Für Unraid: Rechte, auf die der Prozess wechselt, wenn er als root startet. */
   puid: number | null;
   pgid: number | null;
@@ -80,6 +87,13 @@ function num(value: string | undefined): number | null {
   if (value === undefined || value.trim() === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+/** „192.168.178.60“ → „https://192.168.178.60“; ein angegebenes http:// bleibt erhalten. */
+export function doorbellUrl(host: string): string {
+  const h = host.trim().replace(/\/+$/, '');
+  if (!h) return '';
+  return /^https?:\/\//i.test(h) ? h : `https://${h}`;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -131,6 +145,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       password: env.SCHULMANAGER_PASSWORD || '',
       student: (env.SCHULMANAGER_STUDENT || '').trim(),
       institutionId: num(env.SCHULMANAGER_INSTITUTION_ID),
+    },
+    doorbell: {
+      url: doorbellUrl(env.DOORBELL_HOST || ''),
+      user: (env.DOORBELL_USER || '').trim(),
+      password: env.DOORBELL_PASSWORD || '',
     },
     puid: num(env.PUID),
     pgid: num(env.PGID),

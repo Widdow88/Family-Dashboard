@@ -18,6 +18,7 @@ import { SchoolTile } from './tiles/SchoolTile.tsx';
 import { TodosTile } from './tiles/TodosTile.tsx';
 import { NotesTile } from './tiles/NotesTile.tsx';
 import { EnergyTile } from './tiles/EnergyTile.tsx';
+import { DoorbellTile } from './tiles/DoorbellTile.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { FamilyPage } from './pages/FamilyPage.tsx';
 
@@ -35,6 +36,7 @@ const TILES: Record<string, () => preact.JSX.Element | null> = {
   birthdays: BirthdaysTile,
   quote: QuoteTile,
   photos: PhotosTile,
+  doorbell: DoorbellTile,
 };
 
 function useHashRoute(): string {
