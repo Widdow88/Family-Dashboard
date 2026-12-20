@@ -18,6 +18,15 @@ export interface Config {
     /** IP-Adresse oder Hostname des Fronius-Wechselrichters im Heimnetz. */
     froniusHost: string;
   };
+  school: {
+    /** Eltern-Zugang zu Schulmanager Online */
+    email: string;
+    password: string;
+    /** Vorname(n) der Kinder, Komma-getrennt; leer = alle Kinder des Kontos */
+    student: string;
+    /** Nur für Konten mit mehreren Schulen */
+    institutionId: number | null;
+  };
   /** Für Unraid: Rechte, auf die der Prozess wechselt, wenn er als root startet. */
   puid: number | null;
   pgid: number | null;
@@ -73,6 +82,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     energy: {
       froniusHost: (env.FRONIUS_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''),
+    },
+    school: {
+      email: (env.SCHULMANAGER_EMAIL || '').trim(),
+      password: env.SCHULMANAGER_PASSWORD || '',
+      student: (env.SCHULMANAGER_STUDENT || '').trim(),
+      institutionId: num(env.SCHULMANAGER_INSTITUTION_ID),
     },
     puid: num(env.PUID),
     pgid: num(env.PGID),

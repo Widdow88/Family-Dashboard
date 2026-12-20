@@ -18,6 +18,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 |---|---|---|
 | Termine | TimeTree (nur lesen) | **Kein eigener Kalender** – Termine kommen ausschließlich aus TimeTree. Offizielle API seit 12/2023 eingestellt; daher interne Web-API von TimeTree mit Login (E-Mail/Passwort aus `.env`), wie in TimeTree-Exporter. Austauschbarer Adapter (Fallback später ICS/CalDAV möglich). |
 | Einkaufsliste | Bring! | **Keine eigene Liste** – alles geht direkt in Bring!. Inoffizielle API der Bring!-App (wie `bring-api`, Basis der Home-Assistant-Integration), Login aus `.env`. Anzeigen, abhaken und hinzufügen; im Dashboard-Verlauf steht, wer es war. |
+| Schule | Schulmanager Online (nur lesen) | Hausaufgaben der Kinder (`classbook/get-homework`, letzte 7 Tage) und angekündigte Schulaufgaben/Tests (`exams/get-exams`, nächste 60 Tage; Abschnitt entfällt, wenn die Schule den Bereich nicht nutzt). Inoffizielle Web-API wie in den HA-Integrationen „Schulmanager-homeassistant“/„schulmanager-online-hass“: `POST /api/login` → JWT, `POST /api/calls`. Eltern-Login aus `.env`, ohne Zwei-Faktor. Kinder per `SCHULMANAGER_STUDENT` filtern. Abruf alle 30 min. |
 | To-Dos | eigene Datenbank (SQLite) | Direkt im Dashboard bearbeitbar, von jedem Gerät; Zuweisung an Familienmitglieder, Fälligkeit, erledigt-Status. |
 | PV-Anlage & Speicher | Fronius Solar API v1 (lokal) | `GetPowerFlowRealtimeData.fcgi` alle 10 s. **Im Mittelpunkt vier große Livewerte:** Erzeugung, Akku-Ladestand (lädt/entlädt), Hausverbrauch, Einspeisung bzw. Netzbezug. Klein darunter: heute erzeugt/eingespeist, Autarkie (selbst aufsummiert, da Gen24 kein E_Day liefert). Kein Verlaufsdiagramm, keine Kosten. |
 | E-Auto Ladestand | noch offen (Auto bestellt) | Modul als Platzhalter mit generischem Adapter-Interface anlegen, standardmäßig deaktiviert. |
@@ -105,7 +106,7 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
 - Alle Zugangsdaten und Hosts kommen aus `.env` (wird **nie** committet, steht in `.gitignore`).
 - `.env.example` mit allen Variablen (ohne echte Werte) wird gepflegt und committet,
   z. B. `TIMETREE_EMAIL`, `TIMETREE_PASSWORD`, `BRING_EMAIL`, `BRING_PASSWORD`,
-  `FRONIUS_HOST`, `TIBBER_TOKEN`, `WEATHER_LAT`, `WEATHER_LON`, `WASTE_ICS_URL`.
+  `FRONIUS_HOST`, `SCHULMANAGER_EMAIL`, `SCHULMANAGER_PASSWORD`, `TIBBER_TOKEN`, `WEATHER_LAT`, `WEATHER_LON`, `WASTE_ICS_URL`.
 - Keine Zugangsdaten in Code, Logs, Commits oder Fehlermeldungen ans Frontend.
 
 ## Projektstruktur & Befehle
@@ -132,13 +133,14 @@ unraid/            Unraid-Docker-Vorlage
 1. ✅ Grundgerüst, Benutzer/PIN, Verlauf, Wetter, Countdowns, Geburtstage, Spruch, Unraid/Docker
 2. ✅ To-Dos (Zuweisung, Fälligkeit, Filter pro Gerät), Pinnwand (Farben, Ablaufdatum)
 3. ✅ Fronius-Livewerte (Erzeugung, Akku, Haus, Einspeisung), Tageswerte, PV-Überschuss-Hinweis
+   ✅ Zusatz: Schule (Schulmanager: Hausaufgaben, Schulaufgaben) – auf Unraid mit echtem Zugang noch zu prüfen
 4. ⬜ Bring!, Müllabfuhr (ICS), TimeTree
 5. ⬜ Fotos, Nachtmodus, E-Auto
 
 ## Arbeitsregeln für Claude
 
 - Neue Datenquellen immer als eigenes Modul mit klar getrenntem Adapter bauen.
-- Inoffizielle APIs (TimeTree, Bring) können jederzeit brechen: Fehler abfangen,
+- Inoffizielle APIs (TimeTree, Bring, Schulmanager) können jederzeit brechen: Fehler abfangen,
   letzten Cache-Stand mit Zeitstempel anzeigen.
 - Externe APIs schonend abfragen (Caching, sinnvolle Intervalle, z. B. PV 10 s, Wetter 15 min, Bring 1 min).
 - Abhängigkeiten sparsam halten; keine Cloud-Dienste voraussetzen, die nicht nötig sind.

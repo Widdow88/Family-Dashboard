@@ -138,3 +138,11 @@ export interface EnergyData {
   today: { pvKwh: number; loadKwh: number; exportKwh: number; importKwh: number; autarky: number | null };
   hint: { icon: string; text: string } | null;
 }
+
+export interface SchoolData {
+  children: {
+    name: string;
+    homework: { date: string; days: number; subject: string; text: string }[];
+    exams: { date: string; daysUntil: number; subject: string; type: string }[] | null;
+  }[];
+}

@@ -7,6 +7,7 @@ import { WeatherTile } from './tiles/WeatherTile.tsx';
 import { CountdownsTile } from './tiles/CountdownsTile.tsx';
 import { BirthdaysTile } from './tiles/BirthdaysTile.tsx';
 import { QuoteTile } from './tiles/QuoteTile.tsx';
+import { SchoolTile } from './tiles/SchoolTile.tsx';
 import { TodosTile } from './tiles/TodosTile.tsx';
 import { NotesTile } from './tiles/NotesTile.tsx';
 import { EnergyTile } from './tiles/EnergyTile.tsx';
@@ -18,6 +19,7 @@ const TILES: Record<string, () => preact.JSX.Element> = {
   weather: WeatherTile,
   energy: EnergyTile,
   todos: TodosTile,
+  school: SchoolTile,
   notes: NotesTile,
   countdowns: CountdownsTile,
   birthdays: BirthdaysTile,

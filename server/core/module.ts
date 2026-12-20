@@ -31,6 +31,9 @@ export interface DashboardModule<T = unknown> {
   routes?: (app: FastifyInstance, ctx: ModuleContext) => void;
 }
 
+/** Fehler mit einer Meldung, die in der Kachel angezeigt werden darf (nie mit Zugangsdaten). */
+export class ModuleError extends Error {}
+
 export type ModuleStatus = 'ok' | 'stale' | 'error' | 'loading' | 'unconfigured';
 
 export interface ModuleState<T = unknown> {
@@ -140,7 +143,8 @@ export class ModuleRegistry {
     } catch (err) {
       // Letzten Stand behalten, nur den Status ändern.
       this.log.warn({ module: module.id, err: errorMessage(err) }, 'Modul konnte nicht geladen werden');
-      Object.assign(state, { status: 'error', message: 'Daten konnten nicht geladen werden.' });
+      const message = err instanceof ModuleError ? err.message : 'Daten konnten nicht geladen werden.';
+      Object.assign(state, { status: 'error', message });
     }
     this.events.publish({ type: 'module', id: module.id });
   }

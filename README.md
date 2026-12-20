@@ -3,7 +3,7 @@
 Ein Dashboard für die ganze Familie, das zuhause auf dem Unraid-Server läuft und im Heimnetz
 von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und dunkel.
 
-**Stand (Etappe 3):** Wetter, PV-Anlage mit Akku (Fronius), To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
+**Stand (Etappe 3):** Wetter, PV-Anlage mit Akku (Fronius), Hausaufgaben und Schulaufgaben aus Schulmanager, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
 Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module
 (Termine aus TimeTree, Einkaufsliste aus Bring!, Müllabfuhr, Fotos) folgen – siehe `CLAUDE.md`.
 
@@ -48,6 +48,13 @@ jeder Eintrag zeigt, wer ihn angelegt oder geändert hat, und unter **Verlauf** 
 Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche → Kommunikation →
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
+
+**Schule (Schulmanager Online):** In der Unraid-Vorlage E-Mail und Passwort des **Eltern-Zugangs**
+eintragen und bei „Schulmanager: Kinder“ den Vornamen des Kindes. Die Kachel zeigt die Hausaufgaben
+der letzten 7 Tage und, falls die Schule den Bereich nutzt, angekündigte Schulaufgaben und Tests.
+Abruf alle 30 Minuten, nur lesend. Schulmanager hat keine offizielle Schnittstelle – das Dashboard nutzt
+dieselbe wie die Web-App; ändert Schulmanager etwas, kann die Kachel ausfallen (der letzte Stand bleibt
+sichtbar). Zwei-Faktor-Anmeldung wird nicht unterstützt.
 
 Alle Einstellungen sind Umgebungsvariablen – in der Unraid-Vorlage oder als Datei
 `/mnt/user/appdata/family-dashboard/.env`. Eine Übersicht steht in [`.env.example`](.env.example).

@@ -1490,3 +1490,75 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Schule (Schulmanager) */
+
+.school-child + .school-child {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 0.5px solid var(--separator);
+}
+
+.school-name {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.section-label {
+  margin: 0.75rem 0 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.school-child > .section-label:first-child {
+  margin-top: 0;
+}
+
+.homework-day {
+  display: block;
+  margin: 0.6rem 0 0.1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--purple);
+}
+
+.list li:first-child .homework-day {
+  margin-top: 0.2rem;
+}
+
+.list li + li .homework-day + .homework-row {
+  border-top: none;
+}
+
+.homework-row {
+  align-items: flex-start;
+}
+
+.homework-text {
+  color: var(--text-2);
+  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+.homework-sheet-date {
+  margin: 0 0 0.5rem;
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.homework-sheet-text {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  background: var(--card);
+  border-radius: 0.9rem;
+  padding: 0.9rem 1rem;
+}
