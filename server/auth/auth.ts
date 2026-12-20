@@ -53,6 +53,9 @@ export interface AuthOptions {
   now: () => Date;
 }
 
+/** Sitzungen werden bei Nutzung verlängert, höchstens einmal pro Tag. */
+const RENEW_AFTER_MS = 86_400_000;
+
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const { db, audit, events, now } = opts;
   const sessionMs = opts.sessionDays * 86_400_000;
@@ -64,7 +67,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
   // Sitzung aus dem Cookie lesen.
   app.decorateRequest('user', null);
-  app.addHook('onRequest', async (req) => {
+  app.addHook('onRequest', async (req, reply) => {
     const token = readCookie(req, SESSION_COOKIE);
     if (!token) return;
     const row = db
@@ -79,6 +82,13 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       return;
     }
     req.user = toPublic(row);
+    // Gleitende Sitzung: Wer das Dashboard nutzt, bleibt angemeldet. Höchstens einmal am Tag
+    // verlängern, damit nicht jede Anfrage in die Datenbank schreibt.
+    const t = now().getTime();
+    if (Date.parse(row.session_expires) - t < sessionMs - RENEW_AFTER_MS) {
+      db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(new Date(t + sessionMs).toISOString(), hashToken(token));
+      setCookie(reply, SESSION_COOKIE, token, Math.floor(sessionMs / 1000));
+    }
   });
 
   function startSession(reply: Parameters<typeof setCookie>[0], userId: number, userAgent: string | undefined) {

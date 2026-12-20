@@ -148,3 +148,36 @@ describe('Bearbeiten mit Autor und Verlauf', () => {
     expect(entry.before).toMatchObject({ name: 'Opa', year: 1948 });
   });
 });
+
+describe('Angemeldet bleiben', () => {
+  const day = 86_400_000;
+  const start = new Date('2026-12-20T10:00:00Z');
+  const state = (cookie: string) => t.app.inject({ method: 'GET', url: '/api/auth/state', headers: { cookie } });
+
+  it('verlängert die Sitzung bei Nutzung, sodass aktive Geräte angemeldet bleiben', async () => {
+    t = await testApp({ now: start });
+    const cookie = await setupAdmin();
+    // Alle 60 Tage benutzt → nach 180 Tagen immer noch angemeldet (ohne Verlängerung wäre nach 90 Schluss)
+    for (const d of [60, 120, 180]) {
+      t.setNow(new Date(start.getTime() + d * day));
+      const res = await state(cookie);
+      expect(res.json().user?.name).toBe('Anna');
+    }
+  });
+
+  it('meldet nach 90 Tagen ohne Nutzung ab', async () => {
+    t = await testApp({ now: start });
+    const cookie = await setupAdmin();
+    t.setNow(new Date(start.getTime() + 91 * day));
+    expect((await state(cookie)).json().user).toBeNull();
+  });
+
+  it('schreibt höchstens einmal am Tag', async () => {
+    t = await testApp({ now: start });
+    const cookie = await setupAdmin();
+    const res = await state(cookie);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    t.setNow(new Date(start.getTime() + 2 * day));
+    expect(String((await state(cookie)).headers['set-cookie'])).toContain('Max-Age=');
+  });
+});
