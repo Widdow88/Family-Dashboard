@@ -99,7 +99,7 @@ export class SchulmanagerClient {
     this.email = options.email;
     this.password = options.password;
     this.institutionId = options.institutionId ?? null;
-    this.fetchFn = options.fetch ?? fetch;
+    this.fetchFn = options.fetch ?? ((input, init) => fetch(input, init));
     this.now = options.now ?? Date.now;
   }
 

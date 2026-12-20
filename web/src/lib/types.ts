@@ -146,3 +146,43 @@ export interface SchoolData {
     exams: { date: string; daysUntil: number; subject: string; type: string }[] | null;
   }[];
 }
+
+export interface CalendarData {
+  days: {
+    date: string;
+    days: number;
+    events: {
+      id: string;
+      title: string;
+      allDay: boolean;
+      start: string | null;
+      end: string | null;
+      untilDate: string | null;
+      location: string;
+      color: string | null;
+      calendar: string;
+    }[];
+  }[];
+  calendars: string[];
+}
+
+export interface ShoppingItem {
+  uuid: string;
+  name: string;
+  spec: string;
+  addedBy: PersonRef | null;
+  addedAt: string | null;
+}
+
+export interface ShoppingData {
+  listName: string;
+  items: ShoppingItem[];
+  recently: { name: string; spec: string }[];
+}
+
+export type BinType = 'rest' | 'bio' | 'paper' | 'yellow' | 'glass' | 'green' | 'hazard' | 'bulky' | 'other';
+
+export interface WasteData {
+  next: { date: string; days: number; type: BinType; label: string }[];
+  reminder: { text: string; pickups: { date: string; days: number; type: BinType; label: string }[] } | null;
+}

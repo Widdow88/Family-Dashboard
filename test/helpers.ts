@@ -13,11 +13,11 @@ export function testConfig(overrides: Record<string, string> = {}) {
 }
 
 /** App mit In-Memory-Datenbank und fester Uhrzeit, ohne Netzwerk-Module. */
-export async function testApp(options: { now?: Date; modules?: DashboardModule<any>[] } = {}) {
+export async function testApp(options: { now?: Date; modules?: DashboardModule<any>[]; env?: Record<string, string> } = {}) {
   let current = options.now ?? new Date('2026-12-20T10:00:00Z');
   const db = openDatabase(':memory:');
   const built = await buildApp({
-    config: testConfig(),
+    config: testConfig(options.env),
     db,
     now: () => current,
     modules: options.modules ?? [todosModule, notesModule, countdownsModule, birthdaysModule, quoteModule],

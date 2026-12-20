@@ -108,4 +108,16 @@ export const migrations: string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+
+  // 4: Bring! – wer hat einen Artikel über das Dashboard auf die Liste gesetzt?
+  //    (Bring! selbst kennt nur das gemeinsame Konto.)
+  `
+  CREATE TABLE bring_items (
+    uuid TEXT PRIMARY KEY,
+    list_uuid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    added_at TEXT NOT NULL,
+    added_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  `,
 ];

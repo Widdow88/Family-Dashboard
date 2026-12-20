@@ -1562,3 +1562,113 @@ button:disabled {
   border-radius: 0.9rem;
   padding: 0.9rem 1rem;
 }
+
+/* Termine (TimeTree) */
+
+.cal-day + .cal-day {
+  margin-top: 0.6rem;
+}
+
+.cal-day-title {
+  margin: 0 0 0.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.cal-today .cal-day-title {
+  color: var(--red);
+}
+
+.cal-day-date {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.cal-event {
+  display: flex;
+  align-items: stretch;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.4rem 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+.cal-event:active {
+  background: var(--fill);
+}
+
+.list li + li .cal-event {
+  border-top: 0.5px solid var(--separator);
+}
+
+.cal-bar {
+  width: 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.cal-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.info-card {
+  background: var(--card);
+  border-radius: 0.9rem;
+  padding: 0.4rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.info-line {
+  margin: 0;
+  padding: 0.6rem 0;
+  font-size: 1.05rem;
+}
+
+.info-line + .info-line {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* Einkaufsliste (Bring!) */
+
+.shopping-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.chip small {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+/* Müllabfuhr */
+
+.waste-reminder {
+  margin: 0 0 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  background: rgba(52, 199, 89, 0.16);
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  font-weight: 600;
+}
+
+.waste-bin {
+  background: var(--fill);
+}
+
+.badge-green {
+  background: rgba(52, 199, 89, 0.18);
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  color: var(--green);
+}
+
+.waste-soon .list-title {
+  font-weight: 700;
+}
+
+.shopping-chips .chip {
+  min-height: 44px;
+}

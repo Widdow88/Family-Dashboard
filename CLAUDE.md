@@ -113,7 +113,8 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
 
 ```
 server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Stripping)
-  core/            Modul-Rahmen (module.ts), Live-Events, Verlauf (audit.ts), CRUD mit Autor (records.ts)
+  core/            Modul-Rahmen (module.ts), Live-Events, Verlauf (audit.ts), CRUD mit Autor (records.ts),
+                   Wiederholungen/Zeitzonen (recurrence.ts), ICS-Leser (ics.ts)
   auth/            Benutzer, PIN, Sitzungen
   db/              SQLite-Migrationen (nur anhängen, nie ändern)
   modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
@@ -134,7 +135,7 @@ unraid/            Unraid-Docker-Vorlage
 2. ✅ To-Dos (Zuweisung, Fälligkeit, Filter pro Gerät), Pinnwand (Farben, Ablaufdatum)
 3. ✅ Fronius-Livewerte (Erzeugung, Akku, Haus, Einspeisung), Tageswerte, PV-Überschuss-Hinweis
    ✅ Zusatz: Schule (Schulmanager: Hausaufgaben, Schulaufgaben) – auf Unraid mit echtem Zugang noch zu prüfen
-4. ⬜ Bring!, Müllabfuhr (ICS), TimeTree
+4. ✅ TimeTree (nur lesen, 14 Tage, Serien inkl. Ausnahmen), Bring! (anzeigen/abhaken/hinzufügen, Autor im Verlauf), Müllabfuhr (ICS, Vorabend-Hinweis) – auf Unraid mit echten Zugängen noch zu prüfen
 5. ⬜ Fotos, Nachtmodus, E-Auto
 
 ## Arbeitsregeln für Claude

@@ -1,0 +1,105 @@
+{
+  "events": [
+    {
+      "uuid": "e1",
+      "title": "Zahnarzt Lena",
+      "all_day": false,
+      "start_at": 1797930000000,
+      "end_at": 1797933600000,
+      "start_timezone": "Europe/Berlin",
+      "end_timezone": "Europe/Berlin",
+      "label_id": 2,
+      "location": "Praxis Dr. Weiß",
+      "recurrences": [],
+      "type": 0,
+      "category": 1
+    },
+    {
+      "uuid": "e2",
+      "title": "Schwimmen",
+      "all_day": false,
+      "start_at": 1797354000000,
+      "end_at": 1797357600000,
+      "start_timezone": "Europe/Berlin",
+      "end_timezone": "Europe/Berlin",
+      "label_id": 1,
+      "recurrences": [
+        "RRULE:FREQ=WEEKLY;BYDAY=TU",
+        "EXDATE:20261229T170000Z"
+      ],
+      "type": 0,
+      "category": 1
+    },
+    {
+      "uuid": "e3",
+      "title": "Weihnachten bei Oma",
+      "all_day": true,
+      "start_at": 1798070400000,
+      "end_at": 1798156800000,
+      "start_timezone": "UTC",
+      "end_timezone": "UTC",
+      "recurrences": [],
+      "type": 0,
+      "category": 1
+    },
+    {
+      "uuid": "e4",
+      "title": "Opa Geburtstag",
+      "all_day": true,
+      "start_at": 1797984000000,
+      "end_at": 1797984000000,
+      "start_timezone": "UTC",
+      "recurrences": [
+        "RRULE:FREQ=YEARLY"
+      ],
+      "type": 1,
+      "category": 1
+    },
+    {
+      "uuid": "e5",
+      "title": "Notiz",
+      "all_day": true,
+      "start_at": 1797724800000,
+      "end_at": 1797724800000,
+      "start_timezone": "UTC",
+      "recurrences": [],
+      "type": 0,
+      "category": 2
+    },
+    {
+      "uuid": "e6",
+      "title": "Skiurlaub",
+      "all_day": true,
+      "start_at": 1797638400000,
+      "end_at": 1797897600000,
+      "start_timezone": "UTC",
+      "recurrences": [],
+      "type": 0,
+      "category": 1
+    },
+    {
+      "uuid": "e7",
+      "title": "Schwimmen (Halle B)",
+      "all_day": false,
+      "start_at": 1798567200000,
+      "end_at": 1798570800000,
+      "start_timezone": "Europe/Berlin",
+      "recurrences": [],
+      "recurring_uuid": "e2",
+      "type": 0,
+      "category": 1
+    },
+    {
+      "uuid": "e8",
+      "title": "Abgesagt",
+      "all_day": false,
+      "start_at": 1797930000000,
+      "end_at": 1797933600000,
+      "start_timezone": "Europe/Berlin",
+      "recurrences": [],
+      "deactivated_at": 1766000000000
+    }
+  ],
+  "chunk": false,
+  "since": 1766200000000
+}

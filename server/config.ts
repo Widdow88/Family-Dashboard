@@ -18,6 +18,22 @@ export interface Config {
     /** IP-Adresse oder Hostname des Fronius-Wechselrichters im Heimnetz. */
     froniusHost: string;
   };
+  waste: {
+    /** Link (https/webcal) oder Datei (relativ zum Datenordner) mit dem Abfuhrkalender */
+    ics: string;
+  };
+  bring: {
+    email: string;
+    password: string;
+    /** Name der Liste; leer = Standardliste des Kontos */
+    list: string;
+  };
+  timetree: {
+    email: string;
+    password: string;
+    /** Kalender-Namen, kommagetrennt; leer = alle aktiven Kalender */
+    calendars: string;
+  };
   school: {
     /** Eltern-Zugang zu Schulmanager Online */
     email: string;
@@ -82,6 +98,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     energy: {
       froniusHost: (env.FRONIUS_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''),
+    },
+    waste: {
+      ics: (env.WASTE_ICS_URL || '').trim(),
+    },
+    bring: {
+      email: (env.BRING_EMAIL || '').trim(),
+      password: env.BRING_PASSWORD || '',
+      list: (env.BRING_LIST || '').trim(),
+    },
+    timetree: {
+      email: (env.TIMETREE_EMAIL || '').trim(),
+      password: env.TIMETREE_PASSWORD || '',
+      calendars: (env.TIMETREE_CALENDARS || '').trim(),
     },
     school: {
       email: (env.SCHULMANAGER_EMAIL || '').trim(),

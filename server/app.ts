@@ -1,3 +1,4 @@
+import { HttpError } from './core/http.ts';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
@@ -38,7 +39,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
     const status = err.statusCode ?? 500;
-    if (status >= 500) {
+    // 502/503 mit eigener Meldung (z. B. „Bring! ist nicht erreichbar“) dürfen durch, alles andere bleibt allgemein.
+    if (status >= 500 && !(err instanceof HttpError && status !== 500)) {
       req.log.error({ err }, 'Unerwarteter Fehler');
       return reply.code(500).send({ error: 'Interner Fehler. Bitte später erneut versuchen.' });
     }

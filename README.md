@@ -3,9 +3,9 @@
 Ein Dashboard für die ganze Familie, das zuhause auf dem Unraid-Server läuft und im Heimnetz
 von iPhone, iPad, Wand-Tablet und PC abrufbar ist. Optik im Apple-Stil, hell und dunkel.
 
-**Stand (Etappe 3):** Wetter, PV-Anlage mit Akku (Fronius), Hausaufgaben und Schulaufgaben aus Schulmanager, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
-Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Weitere Module
-(Termine aus TimeTree, Einkaufsliste aus Bring!, Müllabfuhr, Fotos) folgen – siehe `CLAUDE.md`.
+**Stand (Etappe 4):** Termine aus TimeTree, Einkaufsliste aus Bring!, Müllabfuhr, Wetter, PV-Anlage mit Akku (Fronius),
+Hausaufgaben und Schulaufgaben aus Schulmanager, To-Dos, Familien-Pinnwand, Countdowns, Geburtstage, Spruch des Tages,
+Familienmitglieder mit PIN und ein Verlauf, der zeigt, wer was geändert hat. Fotos, Nachtmodus und E-Auto folgen – siehe `CLAUDE.md`.
 
 **Tipp To-Dos:** Der Personen-Filter wird pro Gerät gemerkt. Auf Lenas iPad einmal „Lena“ antippen –
 dann sieht sie dort ihre eigenen und die allgemeinen Aufgaben, das Wand-Tablet bleibt auf „Alle“.
@@ -48,6 +48,20 @@ jeder Eintrag zeigt, wer ihn angelegt oder geändert hat, und unter **Verlauf** 
 Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche → Kommunikation →
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
+
+**Termine (TimeTree):** E-Mail und Passwort des TimeTree-Kontos eintragen. Die Kachel zeigt die
+nächsten 14 Tage aus allen aktiven Kalendern (oder nur die bei „TimeTree: Kalender“ genannten), nur
+lesend – neue Termine weiter in der TimeTree-App anlegen. Geburtstage aus TimeTree werden ausgeblendet,
+dafür gibt es die eigene Geburtstags-Kachel.
+
+**Einkaufsliste (Bring!):** E-Mail und Passwort des Bring!-Kontos eintragen. Am besten ein Konto, das die
+Familienliste mit allen teilt. Im Dashboard kann man Artikel abhaken und hinzufügen; alles landet direkt in
+Bring!. Wer es war, steht im Dashboard-Verlauf (Bring! selbst sieht nur das eine Konto).
+
+**Müllabfuhr:** Viele Gemeinden bzw. Abfallbetriebe bieten den Abfuhrkalender als ICS-Datei oder
+Kalender-Abo an. Den Link bei „Müllabfuhr: Kalender“ eintragen – oder die Datei als `abfall.ics` in
+`/mnt/user/appdata/family-dashboard/` legen und dort nur `abfall.ics` eintragen. Ab 12 Uhr am Vortag
+erscheint „Heute Abend rausstellen: …“.
 
 **Schule (Schulmanager Online):** In der Unraid-Vorlage E-Mail und Passwort des **Eltern-Zugangs**
 eintragen und bei „Schulmanager: Kinder“ den Vornamen des Kindes. Die Kachel zeigt die Hausaufgaben

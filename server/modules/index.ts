@@ -7,10 +7,16 @@ import { todosModule } from './todos/index.ts';
 import { notesModule } from './notes/index.ts';
 import { energyModule } from './energy/index.ts';
 import { schoolModule } from './school/index.ts';
+import { calendarModule } from './calendar/index.ts';
+import { bringModule } from './bring/index.ts';
+import { wasteModule } from './waste/index.ts';
 
 /** Alle verfügbaren Module. Reihenfolge = Standard-Reihenfolge der Kacheln. */
 export const allModules: DashboardModule<any>[] = [
   weatherModule,
+  calendarModule,
+  bringModule,
+  wasteModule,
   energyModule,
   todosModule,
   schoolModule,
