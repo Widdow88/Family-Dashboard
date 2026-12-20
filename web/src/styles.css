@@ -13,6 +13,12 @@
   --fill-strong: rgba(120, 120, 128, 0.2);
   --glass: rgba(242, 242, 247, 0.72);
   --glass-card: rgba(255, 255, 255, 0.78);
+  /* Blätter (Sheets): wie iOS-Modalansichten */
+  --sheet-bg: #f2f2f7;
+  --sheet-card: #ffffff;
+  --sheet-card-2: #f2f2f7;
+  --sheet-glass: rgba(242, 242, 247, 0.72);
+  --backdrop: rgba(0, 0, 0, 0.35);
   --segment-active: #ffffff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.06);
 
@@ -50,6 +56,11 @@
     --fill-strong: rgba(120, 120, 128, 0.36);
     --glass: rgba(0, 0, 0, 0.7);
     --glass-card: rgba(28, 28, 30, 0.8);
+    --sheet-bg: #1c1c1e;
+    --sheet-card: #2c2c2e;
+    --sheet-card-2: #3a3a3c;
+    --sheet-glass: rgba(28, 28, 30, 0.82);
+    --backdrop: rgba(0, 0, 0, 0.6);
     --segment-active: #636366;
     --shadow: none;
     --blue: #0a84ff;
@@ -81,6 +92,11 @@
   --fill-strong: rgba(120, 120, 128, 0.36);
   --glass: rgba(0, 0, 0, 0.7);
   --glass-card: rgba(28, 28, 30, 0.8);
+  --sheet-bg: #1c1c1e;
+  --sheet-card: #2c2c2e;
+  --sheet-card-2: #3a3a3c;
+  --sheet-glass: rgba(28, 28, 30, 0.82);
+  --backdrop: rgba(0, 0, 0, 0.6);
   --segment-active: #636366;
   --shadow: none;
   --blue: #0a84ff;
@@ -1000,7 +1016,7 @@ button:disabled {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--backdrop);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1010,7 +1026,11 @@ button:disabled {
 .sheet {
   width: 100%;
   max-height: calc(100vh - 2.5rem - env(safe-area-inset-top));
-  background: var(--bg);
+  /* Im Dunkelmodus heller als die Seite, damit sich das Blatt abhebt (wie iOS) */
+  --card: var(--sheet-card);
+  --card-2: var(--sheet-card-2);
+  --glass: var(--sheet-glass);
+  background: var(--sheet-bg);
   border-radius: 0.9rem 0.9rem 0 0;
   overflow: hidden;
   display: flex;
