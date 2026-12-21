@@ -2190,6 +2190,12 @@ button:disabled {
 
 .home-admin {
   margin-top: 1.5rem;
+  /* bündig mit den Kacheln (gleiche Breite wie .grid), Liste selbst bleibt schmal */
+  max-width: 1600px;
+}
+
+.home-admin > * {
+  max-width: 720px;
 }
 
 .home-admin .row-button {

@@ -98,6 +98,11 @@ describe('Shelly-Schnittstelle', () => {
     const g1 = parseGen1Status({ relays: [{ ison: true }], meters: [{ power: 55 }], inputs: [{ input: 1 }] });
     expect(g1.switches[0]).toEqual({ id: 0, on: true, power: 55 });
     expect(g1.inputs[0].on).toBe(true);
+    // Shelly 1 mit Add-on: Magnetschalter am Digitaleingang
+    expect(parseGen1Status({ relays: [{ ison: false }], inputs: [{ input: 0 }], ext_switch: { '0': { input: 1 } } }).inputs).toEqual([
+      { id: 0, on: false },
+      { id: 100, on: true },
+    ]);
     expect(parseGen1Status({ rollers: [{ state: 'stop', current_pos: 0 }] }).covers[0].state).toBe('closed');
 
     expect(actionPath(2, { type: 'pulse', id: 0 })).toBe('/rpc/Switch.Set?id=0&on=true&toggle_after=1');

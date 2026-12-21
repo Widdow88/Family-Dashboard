@@ -146,8 +146,16 @@ export function parseGen1Status(j: Record<string, unknown>): ShellyStatus {
       const moving = r.is_moving === true || state === 'open' || state === 'close' ? state : 'stop';
       return { id, state: gen1CoverState(moving, pos, String(r.last_direction ?? '')), position: pos };
     }),
-    inputs: arr(j.inputs).map((i, id) => ({ id, on: i.input === 1 || i.input === true })),
+    inputs: [...arr(j.inputs).map((i, id) => ({ id, on: i.input === 1 || i.input === true })), ...gen1AddonInputs(j.ext_switch)],
   };
+}
+
+/** Shelly 1/1PM mit Shelly Add-on (Gen1): Digitaleingang als ext_switch {"0": {input: 0|1}} → Kanal 100+ wie beim Plus Add-on */
+function gen1AddonInputs(v: unknown): { id: number; on: boolean }[] {
+  if (!v || typeof v !== 'object') return [];
+  return Object.entries(v as Record<string, { input?: unknown }>)
+    .filter(([k, x]) => /^\d+$/.test(k) && x && (x.input === 0 || x.input === 1 || typeof x.input === 'boolean'))
+    .map(([k, x]) => ({ id: 100 + Number(k), on: x.input === 1 || x.input === true }));
 }
 
 function coverState(s: string): CoverState {
