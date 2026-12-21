@@ -91,6 +91,35 @@ Im Log des Containers steht bei jedem Klingeln, was passiert ist („Türklingel
 Die Bilder werden im Datenordner unter `doorbell/` gespeichert (die letzten 50 Besuche). Für die
 Nachricht aufs Handy gehen sie über den ntfy-Server (ntfy.sh löscht Anhänge nach wenigen Stunden).
 
+**Zugriff von unterwegs:** Das Dashboard kann über eine öffentliche HTTPS-Adresse erreichbar sein, wie
+Frigate – über den vorhandenen **Nginx Proxy Manager** mit DuckDNS. Von außen gibt es **keine
+PIN-Anmeldung**: Nur Geräte, die zuhause einmal freigeschaltet wurden, sehen dort etwas.
+1. Bei DuckDNS eine eigene Subdomain anlegen (oder eine vorhandene Adresse nutzen), die auf euren
+   Anschluss zeigt.
+2. Im Nginx Proxy Manager *Hosts → Proxy Hosts → Add Proxy Host*: Domain = diese Adresse,
+   Scheme `http`, Forward Hostname/IP = IP des Unraid-Servers, Port = Port des Dashboards (z. B. `8090`),
+   **Websockets Support** einschalten. Unter *SSL* ein Let's-Encrypt-Zertifikat anfordern,
+   **Force SSL** einschalten.
+3. In der Fritz!Box bleibt nur die Weiterleitung von Port 443 auf den Nginx Proxy Manager (wie für
+   Frigate). Den Dashboard-Port **nicht** freigeben.
+4. In der Unraid-Vorlage bei „Adresse für unterwegs“ (`PUBLIC_URL`) die Adresse eintragen, z. B.
+   `https://familie.duckdns.org`, und den Container aktualisieren.
+5. **Gerät freischalten:** Zuhause angemeldet oben rechts auf den eigenen Kreis → „📱 Unterwegs-Zugang“.
+   - „Dieses Gerät freischalten“ öffnet das Dashboard über die Adresse für unterwegs und schaltet das
+     Gerät frei. Am iPhone danach dort *Teilen → Zum Home-Bildschirm*.
+   - „Anderes Gerät freischalten“ zeigt einen QR-Code und einen Code (10 Minuten gültig, nur einmal
+     nutzbar). Mit der Kamera des anderen Geräts scannen oder dort die Adresse öffnen und den Code eingeben.
+   - Darunter stehen alle freigeschalteten Geräte; „Sperren“ nimmt den Zugang sofort weg.
+
+Ein freigeschaltetes Gerät ist mit der Person angemeldet, die es freigeschaltet hat. Zuhause ändert sich
+nichts: Das Dashboard bleibt dort ohne Anmeldung lesbar. Fehlversuche beim Code werden begrenzt.
+
+**Mitteilungen direkt in der Dashboard-App:** Unter „Erinnerungen“ den Schalter „📱 Mitteilungen in dieser
+App“ einschalten. Das geht nur über HTTPS, also über die Adresse für unterwegs. Am iPhone/iPad (ab iOS 16.4)
+zusätzlich nur aus der App auf dem **Home-Bildschirm** (nicht in Safari). Jedes Gerät wird einzeln
+eingeschaltet; die Mitteilungen kommen dann neben oder statt ntfy („📨 Auch über die ntfy-App“
+abschaltbar). Das Klingelbild kommt auch hier mit.
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

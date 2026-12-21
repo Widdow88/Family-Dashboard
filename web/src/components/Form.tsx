@@ -85,11 +85,18 @@ export function Segmented<T extends string>({
 }
 
 /** iOS-Schalter in einer Listenzeile. */
-export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label class="row field toggle-row">
+    <label class={`row field toggle-row${disabled ? ' disabled' : ''}`}>
       <span class="row-label">{label}</span>
-      <input type="checkbox" class="switch" role="switch" checked={checked} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+      <input
+        type="checkbox"
+        class="switch"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange((e.target as HTMLInputElement).checked)}
+      />
     </label>
   );
 }

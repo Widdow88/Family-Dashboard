@@ -13,6 +13,7 @@ import { notFound } from './core/http.ts';
 import { registerAuth } from './auth/auth.ts';
 import { allModules } from './modules/index.ts';
 import { registerNotifications, type Fetch } from './notifications/index.ts';
+import type { PushFetch } from './notifications/webpush.ts';
 
 export interface AppOptions {
   config: Config;
@@ -22,6 +23,8 @@ export interface AppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Für Tests: Versand an ntfy abfangen */
   notifyFetch?: Fetch;
+  /** Für Tests: Versand an die Push-Dienste abfangen */
+  pushFetch?: PushFetch;
 }
 
 export interface App {
@@ -63,14 +66,14 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     if (req.url.startsWith('/api/') && !req.url.startsWith('/api/photos/') && !req.url.startsWith('/api/doorbell/')) reply.header('Cache-Control', 'no-store');
   });
 
-  registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays });
+  registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays, publicUrl: config.publicUrl });
 
   for (const module of opts.modules ?? allModules) {
     const ctx = registry.register(module);
     if (ctx && module.routes) module.routes(app, ctx);
   }
 
-  const notify = registerNotifications(app, { db, config, registry, bus, now, log: app.log, fetch: opts.notifyFetch });
+  const notify = registerNotifications(app, { db, config, registry, bus, now, log: app.log, fetch: opts.notifyFetch, pushFetch: opts.pushFetch });
 
   app.get('/api/health', async () => ({ ok: true }));
 

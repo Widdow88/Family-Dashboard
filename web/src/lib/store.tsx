@@ -10,6 +10,10 @@ interface AuthState {
   users: User[];
   /** Eigene Ansicht des angemeldeten Benutzers (null = Standard) */
   layout: Layout | null;
+  /** Aufruf von unterwegs (über die öffentliche Adresse) */
+  remote: boolean;
+  /** Öffentliche Adresse für unterwegs (null = nicht eingerichtet) */
+  publicUrl: string | null;
 }
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -56,7 +60,7 @@ function applyTheme(theme: Theme) {
 export function StoreProvider({ children }: { children: ComponentChildren }) {
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
-  const [auth, setAuth] = useState<AuthState>({ needsSetup: false, user: null, users: [], layout: null });
+  const [auth, setAuth] = useState<AuthState>({ needsSetup: false, user: null, users: [], layout: null, remote: false, publicUrl: null });
   const [modules, setModules] = useState<Record<string, ModuleState>>({});
   const [order, setOrder] = useState<string[]>([]);
   const [loginRequested, setLoginRequested] = useState(false);
@@ -104,17 +108,28 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
       };
     };
 
-    Promise.all([reloadAll(), reloadAuth()])
+    // Von unterwegs ohne freigeschaltetes Gerät gibt es keine Daten – dann nur die Freischalt-Seite.
+    let gated = false;
+    api
+      .get<AuthState>('/api/auth/state')
+      .then(async (state) => {
+        setAuth(state);
+        gated = state.remote && !state.user;
+        if (!gated) {
+          await reloadAll();
+          connect();
+        }
+      })
       .then(() => !cancelled && setReady(true))
       .catch(() => {
         setOnline(false);
         setReady(true);
+        if (!gated) connect();
       });
-    connect();
 
     // iOS schläft Tabs ein: beim Zurückkehren sofort aktualisieren.
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void Promise.all([reloadAll(), reloadAuth()]).catch(() => {});
+      if (document.visibilityState === 'visible' && !gated) void Promise.all([reloadAll(), reloadAuth()]).catch(() => {});
     };
     document.addEventListener('visibilitychange', onVisible);
 
@@ -158,8 +173,10 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
 
   const logout = useCallback(async () => {
     await api.post('/api/auth/logout');
-    await reloadAuth();
-  }, [reloadAuth]);
+    // Unterwegs: abgemeldet = Gerät nicht mehr freigeschaltet → Freischalt-Seite
+    if (auth.remote) location.reload();
+    else await reloadAuth();
+  }, [reloadAuth, auth.remote]);
 
   const value = useMemo<Store>(
     () => ({

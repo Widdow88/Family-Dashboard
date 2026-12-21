@@ -165,4 +165,30 @@ export const migrations: string[] = [
   );
   CREATE INDEX doorbell_rings_at ON doorbell_rings (at);
   `,
+
+  // 9: Unterwegs-Zugang (freigeschaltete Geräte, Einmal-Codes), Mitteilungen in der App (Web-Push), App-Einstellungen
+  `
+  ALTER TABLE sessions ADD COLUMN remote INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE remote_codes (
+    code_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  CREATE TABLE push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    -- Sitzung des Geräts: endet sie (abgemeldet, gesperrt, abgelaufen), bekommt es keine Mitteilungen mehr
+    session_hash TEXT NOT NULL,
+    user_agent TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];

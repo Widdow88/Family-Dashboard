@@ -1,8 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/database.ts';
 import type { AuditLog } from '../core/audit.ts';
 import type { EventHub } from '../core/events.ts';
-import { HttpError, badRequest, notFound, parseId, readCookie, requireAdmin, requireUser, setCookie, noContent } from '../core/http.ts';
+import { HttpError, badRequest, isHttps, isRemoteRequest, notFound, parseId, readCookie, requireAdmin, requireUser, setCookie, noContent } from '../core/http.ts';
+import { registerRemote } from './remote.ts';
 import { PIN_PATTERN, hashPin, hashToken, newSessionToken, verifyPin } from './pin.ts';
 
 export type Role = 'admin' | 'member';
@@ -18,6 +19,8 @@ export interface SessionUser {
 declare module 'fastify' {
   interface FastifyRequest {
     user: SessionUser | null;
+    /** Anfrage kommt von unterwegs (über den Reverse-Proxy) */
+    remote: boolean;
   }
 }
 
@@ -81,7 +84,13 @@ export interface AuthOptions {
   events: EventHub;
   sessionDays: number;
   now: () => Date;
+  /** Öffentliche Adresse für unterwegs (leer = keine) */
+  publicUrl: string;
 }
+
+/** Ohne freigeschaltetes Gerät von unterwegs erreichbar (alles andere unter /api/ nicht) */
+const REMOTE_OPEN = new Set(['GET /api/health', 'GET /api/auth/state', 'POST /api/remote/redeem']);
+const NOT_PAIRED = 'Dieses Gerät ist für unterwegs nicht freigeschaltet.';
 
 /** Sitzungen werden bei Nutzung verlängert, höchstens einmal pro Tag. */
 const RENEW_AFTER_MS = 86_400_000;
@@ -94,6 +103,14 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const listUsers = () => (db.prepare('SELECT * FROM users ORDER BY name').all() as unknown as UserRow[]).map(toPublic);
   const userCount = () => (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n;
   const adminCount = () => (db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get() as { n: number }).n;
+
+  const publicHost = opts.publicUrl ? new URL(opts.publicUrl).hostname.toLowerCase() : null;
+
+  // Von unterwegs? (vor allem anderen, auch vor dem Lesen der Sitzung)
+  app.decorateRequest('remote', false);
+  app.addHook('onRequest', async (req) => {
+    req.remote = isRemoteRequest(req, publicHost);
+  });
 
   // Sitzung aus dem Cookie lesen.
   app.decorateRequest('user', null);
@@ -117,22 +134,32 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     const t = now().getTime();
     if (Date.parse(row.session_expires) - t < sessionMs - RENEW_AFTER_MS) {
       db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(new Date(t + sessionMs).toISOString(), hashToken(token));
-      setCookie(reply, SESSION_COOKIE, token, Math.floor(sessionMs / 1000));
+      setCookie(reply, SESSION_COOKIE, token, Math.floor(sessionMs / 1000), isHttps(req));
     }
   });
 
-  function startSession(reply: Parameters<typeof setCookie>[0], userId: number, userAgent: string | undefined) {
+  // Von unterwegs ohne freigeschaltetes Gerät: keine Daten, nur Anmeldeseite und Einlösen eines Codes.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.remote || req.user) return;
+    const path = req.url.split('?')[0];
+    if (!path.startsWith('/api/') || REMOTE_OPEN.has(`${req.method} ${path}`)) return;
+    return reply.code(401).send({ error: NOT_PAIRED });
+  });
+
+  function startSession(reply: FastifyReply, req: FastifyRequest, userId: number, remote = false) {
+    const userAgent = req.headers['user-agent'];
     const token = newSessionToken();
     const created = now();
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(created.toISOString());
-    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent, remote) VALUES (?, ?, ?, ?, ?, ?)').run(
       hashToken(token),
       userId,
       created.toISOString(),
       new Date(created.getTime() + sessionMs).toISOString(),
       userAgent?.slice(0, 200) ?? null,
+      remote ? 1 : 0,
     );
-    setCookie(reply, SESSION_COOKIE, token, Math.floor(sessionMs / 1000));
+    setCookie(reply, SESSION_COOKIE, token, Math.floor(sessionMs / 1000), isHttps(req));
   }
 
   function validateName(name: unknown): string {
@@ -170,9 +197,13 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
   // Öffentlich: wer ist angemeldet, wer kann sich anmelden?
   app.get('/api/auth/state', async (req) => ({
-    needsSetup: userCount() === 0,
+    // Von unterwegs ohne freigeschaltetes Gerät nichts verraten (auch nicht, wer zur Familie gehört)
+    needsSetup: req.remote && !req.user ? false : userCount() === 0,
     user: req.user,
-    users: listUsers(),
+    users: req.remote && !req.user ? [] : listUsers(),
+    remote: req.remote,
+    /** Adresse für unterwegs, damit die Oberfläche Geräte freischalten kann */
+    publicUrl: opts.publicUrl || null,
     // Eigene Ansicht des angemeldeten Benutzers (null = Standard)
     layout: req.user ? parseLayout(userById(req.user.id)?.layout ?? null) : null,
   }));
@@ -188,16 +219,19 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
   // Ersteinrichtung: legt den ersten Admin an (nur, solange es noch niemanden gibt).
   app.post('/api/auth/setup', async (req, reply) => {
+    if (req.remote) throw new HttpError(403, 'Die Einrichtung geht nur im Heimnetz.');
     if (userCount() > 0) throw new HttpError(409, 'Die Einrichtung ist schon abgeschlossen.');
     const body = (req.body ?? {}) as Record<string, unknown>;
     const user = await createUser({ name: body.name, pin: body.pin, color: body.color, role: 'admin' }, null);
     audit.record({ actor: user, module: 'users', action: 'create', entityId: user.id, summary: `${user.name} als erster Admin angelegt`, after: user });
-    startSession(reply, user.id, req.headers['user-agent']);
+    startSession(reply, req, user.id);
     events.publish({ type: 'users' });
     return reply.code(201).send({ user });
   });
 
   app.post('/api/auth/login', async (req, reply) => {
+    // Von außen kein Raten von PINs: Geräte werden zuhause freigeschaltet
+    if (req.remote) throw new HttpError(403, 'Von unterwegs geht keine Anmeldung mit PIN. Das Gerät zuhause unter „Unterwegs-Zugang“ freischalten.');
     const body = (req.body ?? {}) as Record<string, unknown>;
     const userId = Number(body.userId);
     const pin = typeof body.pin === 'string' ? body.pin : '';
@@ -223,7 +257,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     }
 
     db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(row.id);
-    startSession(reply, row.id, req.headers['user-agent']);
+    startSession(reply, req, row.id);
     const user = toPublic(row);
     audit.record({ actor: user, module: 'users', action: 'login', entityId: user.id, summary: `${user.name} hat sich angemeldet` });
     return { user };
@@ -231,11 +265,14 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
 
   app.post('/api/auth/logout', async (req, reply) => {
     const token = readCookie(req, SESSION_COOKIE);
-    if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+    if (token) {
+      db.prepare('DELETE FROM push_subscriptions WHERE session_hash = ?').run(hashToken(token));
+      db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+    }
     if (req.user) {
       audit.record({ actor: req.user, module: 'users', action: 'logout', entityId: req.user.id, summary: `${req.user.name} hat sich abgemeldet` });
     }
-    setCookie(reply, SESSION_COOKIE, '', 0);
+    setCookie(reply, SESSION_COOKIE, '', 0, isHttps(req));
     return noContent(reply);
   });
 
@@ -323,6 +360,8 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     events.publish({ type: 'users' });
     return noContent(reply);
   });
+
+  registerRemote(app, { db, audit, now, publicUrl: opts.publicUrl, startSession });
 
   // Verlauf: nur für angemeldete Familienmitglieder.
   app.get('/api/audit', async (req) => {

@@ -5,6 +5,7 @@ import { Avatar } from './Avatar.tsx';
 import { Group } from './Form.tsx';
 import { LayoutSheet } from './LayoutSheet.tsx';
 import { NotificationsSheet } from './NotificationsSheet.tsx';
+import { RemoteSheet } from './RemoteSheet.tsx';
 
 /** Rechts oben: Avatar der angemeldeten Person bzw. „Anmelden“. */
 export function UserMenu() {
@@ -12,6 +13,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const user = auth.user;
 
   if (!user) {
@@ -39,6 +41,10 @@ export function UserMenu() {
               <span>🔔 Erinnerungen</span>
               <span class="chevron">›</span>
             </button>
+            <button type="button" class="row row-button" onClick={() => { setOpen(false); setRemoteOpen(true); }}>
+              <span>📱 Unterwegs-Zugang</span>
+              <span class="chevron">›</span>
+            </button>
             <button type="button" class="row row-button" onClick={() => { setOpen(false); setLayoutOpen(true); }}>
               <span>🧩 Ansicht anpassen</span>
               <span class="chevron">›</span>
@@ -61,6 +67,7 @@ export function UserMenu() {
       )}
       {layoutOpen && <LayoutSheet onClose={() => setLayoutOpen(false)} />}
       {notifyOpen && <NotificationsSheet onClose={() => setNotifyOpen(false)} />}
+      {remoteOpen && <RemoteSheet onClose={() => setRemoteOpen(false)} />}
     </>
   );
 }

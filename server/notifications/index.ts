@@ -4,7 +4,10 @@ import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/database.ts';
 import type { ModuleRegistry } from '../core/module.ts';
-import { HttpError, badRequest, requireUser } from '../core/http.ts';
+import { HttpError, badRequest, readCookie, requireUser } from '../core/http.ts';
+import { SESSION_COOKIE } from '../auth/auth.ts';
+import { hashToken } from '../auth/pin.ts';
+import { generateVapidKeys, sendPush, validSubscription, type PushContent, type PushFetch, type VapidKeys } from './webpush.ts';
 import { todayIn } from '../core/dates.ts';
 import { addDaysIso, fromLocal, toLocal } from '../core/recurrence.ts';
 import type { WasteData } from '../modules/waste/index.ts';
@@ -30,6 +33,8 @@ export interface Rule {
 export type Rules = Record<ReminderKind, Rule> & {
   /** Türklingel: sofort beim Klingeln, mit Bild (keine Uhrzeit) */
   doorbell: { enabled: boolean };
+  /** Auch an die ntfy-App schicken (zusätzlich zu Mitteilungen in der Dashboard-App) */
+  ntfy: { enabled: boolean };
 };
 
 export const DEFAULT_RULES: Rules = {
@@ -38,6 +43,7 @@ export const DEFAULT_RULES: Rules = {
   calendar: { enabled: false, time: '07:00' },
   todos: { enabled: false, time: '07:00' },
   doorbell: { enabled: false },
+  ntfy: { enabled: true },
 };
 
 /** Verpasste Erinnerungen (z. B. Container-Neustart) werden bis zu so lange danach noch verschickt. */
@@ -120,6 +126,8 @@ export function parseRules(raw: string | null): Rules {
   return {
     ...Object.fromEntries(KINDS.map((k) => [k, { ...DEFAULT_RULES[k], ...(stored[k] ?? {}) }])),
     doorbell: { enabled: stored.doorbell?.enabled === true },
+    // Wer ntfy schon nutzt, behält es; abschalten nur ausdrücklich
+    ntfy: { enabled: stored.ntfy?.enabled !== false },
   } as Rules;
 }
 
@@ -135,6 +143,7 @@ function validRules(body: unknown): Rules {
   }
   const door = (b.doorbell ?? {}) as Record<string, unknown>;
   rules.doorbell = { enabled: door.enabled === true };
+  rules.ntfy = { enabled: ((b.ntfy ?? {}) as Record<string, unknown>).enabled !== false };
   return rules;
 }
 
@@ -230,11 +239,104 @@ export interface NotifyOptions {
   bus?: EventEmitter;
   log: { warn: (obj: object, msg: string) => void; info: (obj: object, msg: string) => void };
   fetch?: Fetch;
+  /** Für Tests: Versand an die Push-Dienste abfangen */
+  pushFetch?: PushFetch;
+}
+
+/** Wie eine Nachricht zusätzlich in der Dashboard-App erscheint */
+interface Extra {
+  /** Pfad im Dashboard, der sich beim Antippen öffnet */
+  url?: string;
+  tag?: string;
+  /** Bild als Pfad im Dashboard (für die App-Mitteilung) */
+  image?: string;
+  /** Bild als JPEG (für ntfy) */
+  photo?: Buffer | null;
+  urgent?: boolean;
 }
 
 export function registerNotifications(app: FastifyInstance, opts: NotifyOptions) {
   const { db, config, registry, now, log } = opts;
   const fetchFn: Fetch = opts.fetch ?? ((input, init) => fetch(input, init));
+  const pushFetch: PushFetch = opts.pushFetch ?? ((input, init) => fetch(input, init));
+
+  /** Schlüssel für Web-Push: einmal erzeugen, dann dauerhaft (sonst gelten alle Abos nicht mehr) */
+  let vapid: VapidKeys | null = null;
+  const vapidKeys = (): VapidKeys => {
+    if (vapid) return vapid;
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'vapid'").get() as { value: string } | undefined;
+    if (row) return (vapid = JSON.parse(row.value) as VapidKeys);
+    vapid = generateVapidKeys();
+    db.prepare("INSERT INTO app_settings (key, value) VALUES ('vapid', ?)").run(JSON.stringify(vapid));
+    return vapid;
+  };
+  const pushSubject = config.publicUrl || 'https://familien-dashboard.invalid';
+
+  interface SubRow {
+    id: number;
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  }
+  /** Abos der Person, deren Gerät noch angemeldet ist */
+  const subsOf = (userId: number) =>
+    db
+      .prepare(
+        `SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN sessions s ON s.token_hash = p.session_hash
+         WHERE p.user_id = ? AND s.expires_at > ?`,
+      )
+      .all(userId, now().toISOString()) as unknown as SubRow[];
+
+  /**
+   * Eine Nachricht an eine Person: an ihre Geräte mit Mitteilungen in der App und – wenn eingeschaltet – an ntfy.
+   * Wirft nur, wenn es Empfangswege gibt und keiner geklappt hat (dann später erneut versuchen,
+   * ohne Doppelte auf einem Weg, der schon geklappt hat).
+   */
+  async function deliver(userId: number, msg: Message, extra: Extra = {}): Promise<{ ntfy: boolean; push: number }> {
+    const row = db.prepare('SELECT * FROM notification_settings WHERE user_id = ?').get(userId) as SettingsRow | undefined;
+    const useNtfy = row ? parseRules(row.rules).ntfy.enabled : false;
+    const subs = subsOf(userId);
+    let ok = 0;
+    let failed = 0;
+    let ntfyOk = false;
+    if (row && useNtfy) {
+      try {
+        let sent = false;
+        if (extra.photo) {
+          try {
+            await sendNtfyPhoto(fetchFn, config.notify.ntfyUrl, row.topic, msg, extra.photo);
+            sent = true;
+          } catch (err) {
+            // z. B. Anhänge auf dem ntfy-Server abgeschaltet → wenigstens die Nachricht ohne Bild
+            log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Bild nicht an ntfy verschickt, sende ohne Bild');
+          }
+        }
+        if (!sent) await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
+        ok++;
+        ntfyOk = true;
+      } catch (err) {
+        failed++;
+        log.warn({ user: userId, err: err instanceof Error ? err.message : String(err) }, 'ntfy: Nachricht nicht verschickt');
+      }
+    }
+    let pushed = 0;
+    const content: PushContent = { title: msg.title, body: msg.message, tag: extra.tag, url: extra.url ?? '/', image: extra.image };
+    for (const sub of subs) {
+      try {
+        const result = await sendPush(pushFetch, sub, content, vapidKeys(), pushSubject, extra.urgent ?? (msg.priority ?? 3) >= 4);
+        if (result === 'gone') db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
+        else {
+          ok++;
+          pushed++;
+        }
+      } catch (err) {
+        failed++;
+        log.warn({ user: userId, err: err instanceof Error ? err.message : String(err) }, 'App-Mitteilung nicht verschickt');
+      }
+    }
+    if (failed > 0 && ok === 0) throw new Error('Kein Empfangsweg hat geklappt');
+    return { ntfy: ntfyOk, push: pushed };
+  }
 
   const settingsOf = (userId: number): SettingsRow => {
     const row = db.prepare('SELECT * FROM notification_settings WHERE user_id = ?').get(userId) as SettingsRow | undefined;
@@ -256,6 +358,28 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     rules: parseRules(row.rules),
     /** Ist eine Türklingel eingerichtet? Sonst blendet die Oberfläche die Einstellung aus. */
     doorbell: doorbellReady(),
+    /** Mitteilungen in der Dashboard-App: Schlüssel fürs Abo und wie viele Geräte der Person sie bekommen */
+    push: { publicKey: vapidKeys().publicKey, devices: subsOf(row.user_id).length },
+  });
+
+  // Mitteilungen in der App für dieses Gerät ein-/ausschalten (das Abo hängt an der Sitzung des Geräts)
+  app.post('/api/me/push', async (req) => {
+    const user = requireUser(req);
+    const sub = validSubscription(req.body);
+    if (!sub) throw badRequest('Ungültiges Abo für Mitteilungen.');
+    const token = readCookie(req, SESSION_COOKIE)!;
+    db.prepare(
+      `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, session_hash, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, session_hash = excluded.session_hash`,
+    ).run(user.id, sub.endpoint, sub.p256dh, sub.auth, hashToken(token), req.headers['user-agent']?.slice(0, 200) ?? null, now().toISOString());
+    return view(settingsOf(user.id));
+  });
+
+  app.delete('/api/me/push', async (req) => {
+    const user = requireUser(req);
+    const endpoint = (req.body as Record<string, unknown> | null)?.endpoint;
+    if (typeof endpoint === 'string') db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').run(endpoint, user.id);
+    return view(settingsOf(user.id));
   });
 
   app.get('/api/me/notifications', async (req) => view(settingsOf(requireUser(req).id)));
@@ -282,18 +406,16 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
 
   app.post('/api/me/notifications/test', async (req) => {
     const user = requireUser(req);
-    const row = settingsOf(user.id);
+    settingsOf(user.id);
+    let result;
     try {
-      await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, {
-        title: 'Familien-Dashboard',
-        message: `Hallo ${user.name}, die Erinnerungen kommen an. 👍`,
-        tags: ['bell'],
-      });
+      result = await deliver(user.id, { title: 'Familien-Dashboard', message: `Hallo ${user.name}, die Erinnerungen kommen an. 👍`, tags: ['bell'] }, { tag: 'test' });
     } catch (err) {
       log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Test-Erinnerung nicht verschickt');
-      throw new HttpError(502, 'ntfy ist gerade nicht erreichbar. Bitte später erneut versuchen.');
+      throw new HttpError(502, 'Die Erinnerung konnte gerade nicht verschickt werden. Bitte später erneut versuchen.');
     }
-    return { ok: true };
+    if (!result.ntfy && !result.push) throw badRequest('Es ist noch kein Empfangsweg eingeschaltet (ntfy oder Mitteilungen in der App).');
+    return { ok: true, ...result };
   });
 
   /** Einmal pro Minute: fällige Erinnerungen verschicken (jede höchstens einmal pro Tag). */
@@ -323,7 +445,7 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
         if (state.data === null) continue; // Quelle noch nicht geladen → nächste Minute erneut
         const msg = compose(kind, { [kind]: state.data } as Sources, today, row.user_id);
         try {
-          if (msg) await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
+          if (msg) await deliver(row.user_id, msg, { tag: kind, url: '/' });
           markSent.run(row.user_id, kind, today, at.toISOString());
         } catch (err) {
           // Nicht als verschickt markieren → nächste Minute neuer Versuch
@@ -345,7 +467,6 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
       .all() as Record<string, unknown>[];
     const sentFor = db.prepare('SELECT offset_min FROM todo_reminder_log WHERE todo_id = ? AND due_at = ?');
     const mark = db.prepare('INSERT OR IGNORE INTO todo_reminder_log (todo_id, offset_min, due_at, sent_at) VALUES (?, ?, ?, ?)');
-    const topicOf = db.prepare('SELECT topic FROM notification_settings WHERE user_id = ?');
 
     for (const t of todos) {
       const offsets = parseReminders(t.reminders);
@@ -359,17 +480,16 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
       if (send === null) continue;
 
       const recipient = (t.assignee_id ?? t.created_by) as number | null;
-      const topic = recipient ? (topicOf.get(recipient) as { topic: string } | undefined)?.topic : undefined;
       try {
-        // Ohne eingerichtete Erinnerungen (kein Kanal) nichts schicken, aber als erledigt merken
-        if (topic) {
+        // Ohne Empfänger nichts schicken, aber als erledigt merken
+        if (recipient) {
           const msg = todoReminderMessage(
             { title: String(t.title), note: (t.note as string | null) ?? null, dueDate: String(t.due_date), dueTime },
             dueAtMs,
             at.getTime(),
             config.timeZone,
           );
-          await sendNtfy(fetchFn, config.notify.ntfyUrl, topic, msg);
+          await deliver(recipient, msg, { tag: `todo-${t.id}`, url: '/' });
         }
         for (const o of toMark) mark.run(Number(t.id), o, dueAt, at.toISOString());
       } catch (err) {
@@ -390,18 +510,14 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     await Promise.all(
       targets.map(async (row) => {
         try {
-          if (ring.photo) {
-            try {
-              await sendNtfyPhoto(fetchFn, config.notify.ntfyUrl, row.topic, msg, ring.photo);
-              log.info({ user: row.user_id, photo: true }, 'Klingel-Nachricht verschickt');
-              return;
-            } catch (err) {
-              // z. B. Anhänge auf dem ntfy-Server abgeschaltet → wenigstens die Nachricht ohne Bild
-              log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Bild nicht verschickt, sende ohne Bild');
-            }
-          }
-          await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
-          log.info({ user: row.user_id, photo: false }, 'Klingel-Nachricht verschickt');
+          const r = await deliver(row.user_id, msg, {
+            photo: ring.photo,
+            image: ring.photo ? `/api/doorbell/${ring.id}.jpg` : undefined,
+            tag: 'doorbell',
+            url: '/',
+            urgent: true,
+          });
+          log.info({ user: row.user_id, photo: ring.photo !== null, ntfy: r.ntfy, app: r.push }, 'Klingel-Nachricht verschickt');
         } catch (err) {
           log.warn({ user: row.user_id, err: err instanceof Error ? err.message : String(err) }, 'Klingel-Nachricht nicht verschickt');
         }

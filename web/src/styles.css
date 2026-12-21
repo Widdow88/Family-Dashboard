@@ -2026,3 +2026,76 @@ button:disabled {
 .doorbell-list {
   margin-bottom: 0;
 }
+
+/* Unterwegs: Freischalt-Seite (Gerät noch nicht freigeschaltet) und Freischalten im Menü */
+
+.remote-page {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 3rem) 1rem 2rem;
+  text-align: center;
+}
+
+.remote-page .group {
+  background: var(--sheet-card);
+  text-align: left;
+}
+
+.remote-icon {
+  font-size: 3.5rem;
+}
+
+.remote-page h1 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+.remote-lead {
+  color: var(--text-2);
+  margin: 0 0 1.5rem;
+}
+
+.remote-code-input,
+.remote-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.12em;
+}
+
+.remote-code {
+  font-size: 1.8rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.75rem 0 0.25rem;
+}
+
+.remote-qr {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 1rem 0.25rem;
+}
+
+.remote-qr svg {
+  width: 13rem;
+  height: 13rem;
+  border-radius: 0.75rem;
+}
+
+.remote-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.remote-device small {
+  display: block;
+  color: var(--text-2);
+}
+
+.pill-button.danger {
+  color: var(--red);
+}
+
+.toggle-row.disabled {
+  opacity: 0.45;
+}

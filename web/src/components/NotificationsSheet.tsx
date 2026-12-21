@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
+import { currentSubscription, disablePush, enablePush, pushSupport } from '../lib/push.ts';
 import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
 
 type Kind = 'waste' | 'birthdays' | 'calendar' | 'todos';
-type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean } };
+type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean }; ntfy: { enabled: boolean } };
 interface Settings {
   server: string;
   topic: string;
   rules: Rules;
   /** Türklingel eingerichtet? */
   doorbell: boolean;
+  /** Mitteilungen in der App: Schlüssel fürs Abo, Anzahl der Geräte dieser Person */
+  push: { publicKey: string; devices: number };
 }
+
+const PUSH_HINT: Record<string, string> = {
+  'needs-https': 'Geht nur über die Adresse für unterwegs (https). Unter „📱 Unterwegs-Zugang“ dieses Gerät freischalten und das Dashboard von dort öffnen.',
+  'needs-homescreen': 'Auf dem iPhone/iPad erst in Safari „Teilen → Zum Home-Bildschirm“ wählen und das Dashboard über das neue Symbol öffnen (ab iOS 16.4).',
+  unsupported: 'Dieser Browser kann keine Mitteilungen empfangen.',
+  denied: 'Mitteilungen sind für das Dashboard in den Einstellungen des Geräts ausgeschaltet.',
+};
 
 const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'waste', label: '🗑️ Müll am Vorabend', hint: 'Welche Tonne morgen abgeholt wird' },
@@ -29,13 +39,20 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const [testState, setTestState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [copied, setCopied] = useState(false);
   const topicInput = useRef<HTMLInputElement>(null);
+  const support = pushSupport();
+  const [pushOn, setPushOn] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
 
   useEffect(() => {
     api
       .get<Settings>('/api/me/notifications')
-      .then((s) => {
+      .then(async (s) => {
         setSettings(s);
         setRules(s.rules);
+        const sub = await currentSubscription();
+        setPushOn(sub !== null);
+        // Abo beim Server auffrischen (z. B. nach neuer Anmeldung dieses Geräts)
+        if (sub) setSettings(await api.post<Settings>('/api/me/push', sub.toJSON()));
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Laden hat nicht geklappt.'));
   }, []);
@@ -86,15 +103,54 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
     }
   };
 
+  // Wirkt sofort (die Erlaubnis muss direkt aus dem Tippen kommen)
+  const togglePush = async (on: boolean) => {
+    if (!settings) return;
+    setPushBusy(true);
+    setError(null);
+    try {
+      if (on) await enablePush(settings.push.publicKey);
+      else await disablePush();
+      setPushOn(on);
+      setSettings(await api.get<Settings>('/api/me/notifications'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Hat nicht geklappt.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const setNtfy = (enabled: boolean) => rules && setRules({ ...rules, ntfy: { enabled } });
   const setDoorbell = (enabled: boolean) => rules && setRules({ ...rules, doorbell: { enabled } });
   const update = (kind: Kind, change: Partial<Rules[Kind]>) => rules && setRules({ ...rules, [kind]: { ...rules[kind], ...change } });
   const customServer = settings && settings.server !== 'https://ntfy.sh';
 
   return (
     <Sheet title="Erinnerungen" onClose={onClose} action={{ label: 'Sichern', disabled: busy || !rules, onClick: () => void save() }}>
-      <p class="sheet-intro">Erinnerungen kommen als Mitteilung aufs Handy, über die kostenlose App „ntfy“.</p>
+      <p class="sheet-intro">Erinnerungen kommen als Mitteilung aufs Handy: direkt hier in der Dashboard-App und/oder über die kostenlose App „ntfy“.</p>
 
-      {settings && (
+      {settings && rules && (
+        <Group
+          footer={
+            support === 'ok'
+              ? `Gilt für dieses Gerät und wirkt sofort.${settings.push.devices > (pushOn ? 1 : 0) ? ` Insgesamt bekommen ${settings.push.devices} deiner Geräte Mitteilungen in der App.` : ''}`
+              : PUSH_HINT[support]
+          }
+        >
+          <Toggle label="📱 Mitteilungen in dieser App" checked={pushOn} disabled={support !== 'ok' || pushBusy} onChange={(on) => void togglePush(on)} />
+          <Toggle label="📨 Auch über die ntfy-App" checked={rules.ntfy.enabled} onChange={setNtfy} />
+        </Group>
+      )}
+
+      {settings && (pushOn || settings.push.devices > 0) && !rules?.ntfy.enabled && (
+        <Group>
+          <button type="button" class="row row-button accent" disabled={testState === 'sending'} onClick={() => void sendTest()}>
+            {testState === 'sent' ? 'Test-Nachricht gesendet ✓' : testState === 'sending' ? 'Sende …' : 'Test-Nachricht senden'}
+          </button>
+        </Group>
+      )}
+
+      {settings && rules?.ntfy.enabled && (
         <Group
           footer={`1. Im App Store (oder Google Play) „ntfy“ laden. 2. In der App auf „+“ tippen und diesen Kanal abonnieren${
             customServer ? ` (bei „Anderen Server verwenden“: ${settings.server})` : ''
@@ -135,7 +191,7 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
           </Group>
         ))}
 
-      {settings && (
+      {settings && rules?.ntfy.enabled && (
         <Group>
           <button type="button" class="row row-button accent" onClick={() => void renewTopic()}>
             Neuen geheimen Kanal erstellen

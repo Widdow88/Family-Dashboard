@@ -1,4 +1,5 @@
 import type { Fetch } from '../server/notifications/index.ts';
+import type { PushFetch } from '../server/notifications/webpush.ts';
 import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { openDatabase } from '../server/db/database.ts';
@@ -15,7 +16,7 @@ export function testConfig(overrides: Record<string, string> = {}) {
 
 /** App mit In-Memory-Datenbank und fester Uhrzeit, ohne Netzwerk-Module. */
 export async function testApp(
-  options: { now?: Date; modules?: DashboardModule<any>[]; env?: Record<string, string>; notifyFetch?: Fetch } = {},
+  options: { now?: Date; modules?: DashboardModule<any>[]; env?: Record<string, string>; notifyFetch?: Fetch; pushFetch?: PushFetch } = {},
 ) {
   let current = options.now ?? new Date('2026-12-20T10:00:00Z');
   const db = openDatabase(':memory:');
@@ -25,6 +26,7 @@ export async function testApp(
     now: () => current,
     modules: options.modules ?? [todosModule, notesModule, countdownsModule, birthdaysModule, quoteModule],
     notifyFetch: options.notifyFetch,
+    pushFetch: options.pushFetch,
   });
   await built.registry.start();
   return {

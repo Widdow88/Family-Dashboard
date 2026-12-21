@@ -47,9 +47,36 @@ export function readCookie(req: FastifyRequest, name: string): string | undefine
   return undefined;
 }
 
-export function setCookie(reply: FastifyReply, name: string, value: string, maxAgeSeconds: number): void {
+export function setCookie(reply: FastifyReply, name: string, value: string, maxAgeSeconds: number, secure = false): void {
   reply.header(
     'Set-Cookie',
-    `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}`,
+    `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`,
   );
+}
+
+/**
+ * Kommt die Anfrage von unterwegs? Im Heimnetz ruft der Browser das Dashboard direkt auf; von außen
+ * kommt alles über den Reverse-Proxy (Nginx Proxy Manager), der X-Forwarded-For/X-Real-IP setzt und
+ * die öffentliche Adresse als Host weitergibt. Wer im Heimnetz solche Kopfzeilen fälscht, sperrt sich nur selbst aus.
+ */
+export function isRemoteRequest(req: FastifyRequest, publicHost: string | null): boolean {
+  const h = req.headers;
+  if (h['x-forwarded-for'] || h['x-real-ip'] || h.forwarded) return true;
+  const host = String(h.host ?? '').toLowerCase().replace(/:\d+$/, '');
+  return publicHost !== null && host === publicHost;
+}
+
+/** Absender für Sperren: vom Proxy gesetzte X-Real-IP (nicht fälschbar), sonst die Verbindung */
+export function clientIp(req: FastifyRequest): string {
+  const real = req.headers['x-real-ip'];
+  if (typeof real === 'string' && real) return real;
+  const fwd = req.headers['x-forwarded-for'];
+  // Letzter Eintrag stammt vom eigenen Proxy, frühere kann der Absender selbst mitschicken
+  if (typeof fwd === 'string' && fwd) return fwd.split(',').pop()!.trim();
+  return req.socket.remoteAddress ?? '';
+}
+
+/** Lief die Anfrage beim Absender über https (am Proxy)? */
+export function isHttps(req: FastifyRequest): boolean {
+  return String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https' || req.protocol === 'https';
 }

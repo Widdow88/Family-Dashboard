@@ -21,6 +21,7 @@ import { EnergyTile } from './tiles/EnergyTile.tsx';
 import { DoorbellTile } from './tiles/DoorbellTile.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { FamilyPage } from './pages/FamilyPage.tsx';
+import { RemotePage, codeFromHash } from './pages/RemotePage.tsx';
 
 /** Modul-ID → Kachel. Neue Module hier eintragen. */
 const TILES: Record<string, () => preact.JSX.Element | null> = {
@@ -63,6 +64,13 @@ export function App() {
   const openSettings = () => setDeviceOpen(true);
 
   if (!ready) return <div class="splash">🏡</div>;
+
+  // Von unterwegs ohne freigeschaltetes Gerät: nur die Freischalt-Seite
+  if (auth.remote && !auth.user) return <RemotePage />;
+  // Schon freigeschaltet und noch einmal einen Freischalt-Link geöffnet: einfach zum Dashboard
+  if (codeFromHash()) {
+    history.replaceState(null, '', '/');
+  }
 
   // Nachtansicht nur auf der Übersicht und nicht, während jemand gerade etwas eingibt
   const showNight = preview || (route === '/' && !deviceOpen && !loginRequested && isNightTime(night, now) && now.getTime() > wakeUntil);

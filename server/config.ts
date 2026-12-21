@@ -9,6 +9,11 @@ export interface Config {
   /** Module, die per DISABLED_MODULES abgeschaltet wurden. */
   disabledModules: Set<string>;
   sessionDays: number;
+  /**
+   * Öffentliche Adresse für unterwegs (z. B. https://familie.duckdns.org über Nginx Proxy Manager).
+   * Leer = nur im Heimnetz. Von außen gilt: kein Lesen ohne freigeschaltetes Gerät, keine PIN-Anmeldung.
+   */
+  publicUrl: string;
   notify: {
     /** ntfy-Server für Erinnerungen aufs Handy (Standard: öffentlicher Server ntfy.sh) */
     ntfyUrl: string;
@@ -97,6 +102,18 @@ function num(value: string | undefined): number | null {
 }
 
 /** „192.168.178.60“ → „https://192.168.178.60“; ein angegebenes http:// bleibt erhalten. */
+/** „familie.duckdns.org“ → „https://familie.duckdns.org“ (ohne Schrägstrich am Ende); Unsinn → leer */
+export function publicUrl(value: string): string {
+  const v = value.trim().replace(/\/+$/, '');
+  if (!v) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    return url.origin;
+  } catch {
+    return '';
+  }
+}
+
 export function doorbellUrl(host: string): string {
   const h = host.trim().replace(/\/+$/, '');
   if (!h) return '';
@@ -120,6 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         .filter(Boolean),
     ),
     sessionDays: num(env.SESSION_DAYS) ?? 90,
+    publicUrl: publicUrl(env.PUBLIC_URL || ''),
     notify: {
       ntfyUrl: (env.NTFY_URL || 'https://ntfy.sh').trim().replace(/\/+$/, ''),
     },

@@ -25,6 +25,7 @@ export interface DoorbellData {
 
 /** Payload des internen Ereignisses „doorbell“ */
 export interface RingEvent {
+  id: number;
   at: Date;
   photo: Buffer | null;
 }
@@ -81,7 +82,7 @@ export async function recordRing(ctx: ModuleContext, at: Date, photo: Buffer | n
     ctx.db.prepare('DELETE FROM doorbell_rings WHERE id = ?').run(o.id);
     await rm(join(dirOf(ctx), `${o.id}.jpg`), { force: true }).catch(() => {});
   }
-  ctx.bus?.emit('doorbell', { at, photo } satisfies RingEvent);
+  ctx.bus?.emit('doorbell', { id, at, photo } satisfies RingEvent);
   await ctx.refresh();
   return { id, at: at.toISOString(), photo: photo !== null };
 }

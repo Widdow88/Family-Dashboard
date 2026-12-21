@@ -31,7 +31,7 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
 | Fotos | Fotoordner auf der **Synology**, auf Unraid per Unassigned Devices (SMB/NFS) eingebunden → `/photos` (nur lesend) | Diashow **„An diesem Tag“**: Fotos vom heutigen Kalendertag aus den Vorjahren („Heute vor 3 Jahren · Album“), gibt es keine → Zufallsauswahl aus dem ganzen Ordner (keine Ausweichsuche über Nachbartage, Entscheidung der Familie). 12 s, Überblenden, Vollbild. Album = Ordnername, Aufnahmetag aus EXIF (sonst Dateidatum), `@eaDir` wird übersprungen. Kachel unsichtbar, solange kein Ordner eingebunden ist. Amazon Photos nicht (keine offene Schnittstelle). |
 | Türklingel („Haustür“) | 2N IP Verso, HTTP-API im Heimnetz (`DOORBELL_HOST/USER/PASSWORD`; Gold-Lizenz vorhanden) | Lauscht dauerhaft per `/api/log/subscribe` + Long-Polling `/api/log/pull` (wie die HA-Integration „ha-2N-intercom“) auf `KeyPressed` (Ruftasten `%1`…), ausgehenden `CallStateChanged` = ringing bzw. `CallSessionStateChanged` (neuere Firmware); mehrfach innerhalb 30 s = einmal. Dann sofort ein Bild: mit eigener Kamera (`DOORBELL_CAMERA_HOST/USER/PASSWORD`, Reolink `cgi-bin/api.cgi?cmd=Snap`, erst http dann https; andere Marken per vollständiger Bild-URL), sonst `/api/camera/snapshot` der Klingel (größte Auflösung bis 1280 px aus `camera/caps`), Bild unter `/data/doorbell/<id>.jpg`, Tabelle `doorbell_rings` (letzte 50). Anmeldung Digest oder Basic, https ohne Zertifikatsprüfung (selbst ausgestellt). Kachel zeigt letztes Bild + frühere Besuche, unsichtbar ohne Zugang. Erinnerung „Türklingel“ (ohne Uhrzeit) schickt das Bild per ntfy-Anhang (PUT, Priorität hoch), ohne Bild als normale Nachricht. Die 4 weiteren Kameras: noch offen (Marke klären). |
 | Familien-Pinnwand | eigene Datenbank | Kurze Notizen/Nachrichten aneinander, mit Autor und Ablaufdatum. |
-| Erinnerungen | ntfy (App, `NTFY_URL`, Standard ntfy.sh) | **Wichtigste Funktion für die Familie.** Pro Benutzer eigener geheimer Kanal und eigene Regeln (Benutzermenü → „Erinnerungen“): Müll am Vorabend, Geburtstage am Morgen, Termine des Tages, eigene fällige To-Dos, jeweils mit Uhrzeit. Prüfung jede Minute, höchstens einmal pro Tag (`notification_log`), verpasste bis 3 h nachholen, Fehler → nächste Minute erneut. Kein Web-Push, da das Dashboard ohne HTTPS läuft. Code: `server/notifications/`. |
+| Erinnerungen | ntfy (App, `NTFY_URL`, Standard ntfy.sh) | **Wichtigste Funktion für die Familie.** Pro Benutzer eigener geheimer Kanal und eigene Regeln (Benutzermenü → „Erinnerungen“): Müll am Vorabend, Geburtstage am Morgen, Termine des Tages, eigene fällige To-Dos, jeweils mit Uhrzeit. Prüfung jede Minute, höchstens einmal pro Tag (`notification_log`), verpasste bis 3 h nachholen, Fehler → nächste Minute erneut. Zusätzlich (abschaltbar: „Auch über die ntfy-App“) **Web-Push** direkt in die Dashboard-App: eigene Umsetzung ohne Bibliothek (RFC 8291 aes128gcm + VAPID, Schlüssel in `app_settings`), Abos pro Gerät in `push_subscriptions`, an die Sitzung gebunden (Abmelden/Sperren löscht sie), nur bekannte Push-Server (Apple, Google, Mozilla, Microsoft). Braucht HTTPS (Adresse für unterwegs), am iPhone die Home-Bildschirm-App ab iOS 16.4. Service Worker `web/public/sw.js`. Code: `server/notifications/`. |
 
 ### Ideen für später
 - Feiertage und Schulferien des Bundeslands (z. B. ferien-api.de)
@@ -60,8 +60,12 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
   Hell/Dunkel-Modus. Muss auch auf älteren iPads (Safari) funktionieren.
 - **Module:** Jedes Modul = Backend-Adapter (`fetch` + Cache) + Frontend-Kachel.
   Module per Konfiguration aktivierbar/deaktivierbar.
-- **Netzwerk:** Nur im Heimnetz erreichbar, kein Port-Forwarding ins Internet.
-  Zugriff von unterwegs, wenn überhaupt, nur über VPN (z. B. WireGuard/Tailscale).
+- **Netzwerk:** Im Heimnetz ohne Anmeldung lesbar. Von unterwegs öffentlich über den vorhandenen
+  **Nginx Proxy Manager** (DuckDNS, Let's Encrypt, `PUBLIC_URL`); der Dashboard-Port selbst wird nie freigegeben.
+  Anfragen über den Proxy (`X-Forwarded-For`/`X-Real-IP`/`Forwarded` oder Host = `PUBLIC_URL`) gelten als „von außen“:
+  ohne Sitzung nur `/api/health`, `/api/auth/state`, `/api/remote/redeem`, **keine PIN-Anmeldung, keine Einrichtung**.
+  Geräte werden zuhause per Einmal-Code freigeschaltet (8 Zeichen, 10 min, einmalig, nur gehasht gespeichert,
+  Fehlversuche begrenzt), Geräteliste mit „Sperren“. Code: `server/auth/remote.ts`.
 
 ## Design & Bedienung
 
@@ -88,7 +92,7 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
 
 ## Benutzer & Änderungsprotokoll
 
-- **Ansehen ohne Login:** Das Dashboard ist im Heimnetz ohne Anmeldung lesbar (z. B. Wand-Tablet).
+- **Ansehen ohne Login:** Das Dashboard ist im Heimnetz ohne Anmeldung lesbar (z. B. Wand-Tablet). Von unterwegs nur auf zuhause freigeschalteten Geräten (siehe Netzwerk).
 - **Ändern nur angemeldet:** Wer etwas anlegt, ändert, abhakt oder löscht, muss angemeldet sein.
 - **Anmeldung:** Familienmitglied antippen + persönliche PIN (4–6 Ziffern, kindgerecht);
   Gerät bleibt angemeldet; die Sitzung verlängert sich bei Nutzung (gleitend, `SESSION_DAYS`, Standard 90 Tage ohne Nutzung), Abmelden jederzeit möglich.
@@ -120,11 +124,11 @@ Optik orientiert sich am **Apple-Design (iOS/iPadOS)**; einfache, sinnvolle Bedi
 server/            Node.js-Backend (TypeScript, läuft ohne Build per Type-Stripping)
   core/            Modul-Rahmen (module.ts), Live-Events, Verlauf (audit.ts), CRUD mit Autor (records.ts),
                    Wiederholungen/Zeitzonen (recurrence.ts), ICS-Leser (ics.ts)
-  auth/            Benutzer, PIN, Sitzungen
+  auth/            Benutzer, PIN, Sitzungen, Unterwegs-Zugang (remote.ts)
   db/              SQLite-Migrationen (nur anhängen, nie ändern)
   modules/<id>/    ein Ordner pro Modul; registrieren in modules/index.ts
                    (optional `start(ctx)` für Hintergrund-Verbindungen, Ereignisse über `ctx.bus`)
-  notifications/   Erinnerungen per ntfy (Regeln pro Benutzer, Zeitplan, Versand)
+  notifications/   Erinnerungen per ntfy und Web-Push (Regeln pro Benutzer, Zeitplan, Versand, webpush.ts)
 web/src/           Oberfläche (Preact + Vite)
   tiles/           eine Kachel pro Modul; registrieren in App.tsx (TILES)
   components/      iOS-Bausteine: Sheet (per Portal in <body>), Tile, PinPad, Form (Group/Field/Toggle/Segmented)
@@ -150,6 +154,7 @@ unraid/            Unraid-Docker-Vorlage
    ✅ To-Dos mit Uhrzeit und eigener Erinnerung (an die zugewiesene Person, sonst an den Ersteller)
    ✅ Türklingel 2N IP Verso: Bild beim Klingeln (Kachel „Haustür“ + ntfy mit Bild)
    ✅ Bild beim Klingeln direkt von der Reolink-Türkamera (externe Kamera in der 2N lief nicht stabil)
+   ✅ Zugriff von unterwegs über Nginx Proxy Manager (nur freigeschaltete Geräte) + Mitteilungen direkt in der App (Web-Push)
 6. ⬜ E-Auto – sobald das Auto da ist
 
 ## Arbeitsregeln für Claude
