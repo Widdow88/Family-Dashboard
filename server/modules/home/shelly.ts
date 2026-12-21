@@ -27,7 +27,8 @@ export interface ShellyStatus {
 /** Zustand einer Leinwand/eines Rollladens */
 export type CoverState = 'open' | 'closed' | 'opening' | 'closing' | 'stopped';
 
-export type ShellyAction = { type: 'switch'; id: number; on: boolean } | { type: 'pulse'; id: number } | { type: 'cover'; id: number; go: 'open' | 'close' | 'stop' };
+export type ShellyAction = { type: 'switch'; id: number; on: boolean } | { type: 'pulse'; id: number } | { type: 'cover'; id: number; go: 'open' | 'close' | 'stop' }
+  | { type: 'position'; id: number; pos: number };
 
 const TIMEOUT_MS = 4_000;
 
@@ -104,10 +105,12 @@ export function actionPath(gen: number, a: ShellyAction): string {
   if (gen >= 2) {
     if (a.type === 'switch') return `/rpc/Switch.Set?id=${a.id}&on=${a.on}`;
     if (a.type === 'pulse') return `/rpc/Switch.Set?id=${a.id}&on=true&toggle_after=1`;
+    if (a.type === 'position') return `/rpc/Cover.GoToPosition?id=${a.id}&pos=${a.pos}`;
     return `/rpc/Cover.${a.go === 'open' ? 'Open' : a.go === 'close' ? 'Close' : 'Stop'}?id=${a.id}`;
   }
   if (a.type === 'switch') return `/relay/${a.id}?turn=${a.on ? 'on' : 'off'}`;
   if (a.type === 'pulse') return `/relay/${a.id}?turn=on&timer=1`;
+  if (a.type === 'position') return `/roller/${a.id}?go=to_pos&roller_pos=${a.pos}`;
   return `/roller/${a.id}?go=${a.go}`;
 }
 

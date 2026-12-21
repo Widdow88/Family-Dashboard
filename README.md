@@ -127,7 +127,9 @@ Personen, die unter „Familie“ → Person → **🏠 Zuhause** freigegeben si
 1. Den Shellys in der Fritz!Box eine **feste IP** geben.
 2. Als Admin auf der Seite „Zuhause“ → **Gerät hinzufügen**: Name, Art (Schalter, Leinwand, Garagentor), IP,
    dann **Shelly prüfen**.
-   - **Leinwand:** Der Shelly (z. B. Plus 2PM) muss in der Shelly-App als **Rollladen** eingestellt sein.
+   - **Leinwand:** Der Shelly (z. B. Plus 2PM) muss in der Shelly-App als **Rollladen** eingestellt (und kalibriert) sein.
+     Bei **Lieblingsposition** z. B. `47` eintragen (wie die Favoriten-Position in der Shelly-App, 100 % = ganz oben)
+     oder „Aktuelle Position übernehmen“: Dann fährt „▼“ nur bis dorthin statt ganz runter.
    - **Garagentor:** Das Relais gibt einen Impuls wie ein Taster (1 s). Der Tor-Sensor (Reedkontakt) hängt an einem
      Eingang; das Blatt zeigt sofort, ob das Tor laut Sensor offen oder zu ist – stimmt es nicht, „Sensor umgekehrt“.
      „Öffnen“/„Schließen“ geben nur einen Impuls, wenn das Tor nicht schon so steht.

@@ -109,6 +109,8 @@ describe('Shelly-Schnittstelle', () => {
     expect(actionPath(2, { type: 'cover', id: 0, go: 'stop' })).toBe('/rpc/Cover.Stop?id=0');
     expect(actionPath(1, { type: 'switch', id: 1, on: false })).toBe('/relay/1?turn=off');
     expect(actionPath(1, { type: 'cover', id: 0, go: 'open' })).toBe('/roller/0?go=open');
+    expect(actionPath(2, { type: 'position', id: 0, pos: 47 })).toBe('/rpc/Cover.GoToPosition?id=0&pos=47');
+    expect(actionPath(1, { type: 'position', id: 0, pos: 47 })).toBe('/roller/0?go=to_pos&roller_pos=47');
   });
 });
 
@@ -209,6 +211,13 @@ describe('Seite „Zuhause“', () => {
 
     await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'close' } });
     expect(roller.calls).toContain('/roller/0?go=close');
+    // Ohne Lieblingsposition gibt es „position“ nicht; mit 47 % fährt „▼“ nur bis dorthin
+    expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'position' } })).statusCode).toBe(400);
+    const edit = await t.app.inject({ method: 'PUT', url: `/api/home/devices/${screen}`, headers: { cookie: anna }, payload: { name: 'Leinwand', kind: 'cover', host: rollerHost, coverPosition: 47 } });
+    expect(edit.statusCode).toBe(200);
+    expect((t.registry.get('home')?.data as { devices: { name: string; coverPosition: number | null }[] }).devices.find((d) => d.name === 'Leinwand')?.coverPosition).toBe(47);
+    await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'position' } });
+    expect(roller.calls).toContain('/roller/0?go=to_pos&roller_pos=47');
     await t.app.inject({ method: 'POST', url: `/api/home/devices/${lamp}/action`, headers: { cookie: anna }, payload: { action: 'on' } });
     expect(plug.calls).toContain('/rpc/Switch.Set?id=0&on=true');
     await t.registry.refresh('home');

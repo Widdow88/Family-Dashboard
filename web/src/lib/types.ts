@@ -219,6 +219,8 @@ export interface HomeDevice {
   sensorHost: string | null;
   sensorInput: number | null;
   sensorInvert: boolean;
+  /** Leinwand: Lieblingsposition in % (100 = ganz oben), „Runter“ fährt nur bis dorthin */
+  coverPosition: number | null;
   /** Garagentor: um diese Uhrzeit prüfen und schließen („HH:MM“), sonst null */
   autoClose: string | null;
   online: boolean;

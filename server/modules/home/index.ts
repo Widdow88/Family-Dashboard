@@ -28,6 +28,8 @@ export interface HomeDevice {
   sensorHost: string | null;
   sensorInput: number | null;
   sensorInvert: boolean;
+  /** Leinwand: Lieblingsposition in % (100 = ganz oben), „Runter“ fährt nur bis dorthin */
+  coverPosition: number | null;
   /** „HH:MM“ oder null */
   autoClose: string | null;
   /** Gerät erreichbar? */
@@ -70,6 +72,7 @@ interface Row {
   tuya_id: string | null;
   tuya_key: string | null;
   tuya_version: TuyaVersion | null;
+  cover_position: number | null;
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -204,6 +207,7 @@ function view(row: Row, all: Map<string, ShellyStatus | Error>): HomeDevice {
     sensorHost: row.sensor_host,
     sensorInput: row.sensor_input,
     sensorInvert: row.sensor_invert === 1,
+    coverPosition: row.kind === 'cover' ? row.cover_position : null,
     autoClose: row.auto_close,
     online: !!s && !(s instanceof Error),
     error: s instanceof Error ? errorText(s) : null,
@@ -304,15 +308,16 @@ export async function autoCloseTick(ctx: ModuleContext, verifyMs = VERIFY_MS): P
   }
 }
 
-type Action = 'on' | 'off' | 'open' | 'close' | 'stop';
+type Action = 'on' | 'off' | 'open' | 'close' | 'stop' | 'position';
 const VERB: Record<DeviceKind, Partial<Record<Action, string>>> = {
   switch: { on: 'eingeschaltet', off: 'ausgeschaltet' },
-  cover: { open: 'hochgefahren', close: 'heruntergefahren', stop: 'angehalten' },
+  cover: { open: 'hochgefahren', close: 'heruntergefahren', stop: 'angehalten', position: 'auf die Lieblingsposition gefahren' },
   garage: { open: 'geöffnet', close: 'geschlossen' },
 };
 
 function shellyAction(row: Row, action: Action): ShellyAction {
   if (row.kind === 'switch') return { type: 'switch', id: row.channel, on: action === 'on' };
+  if (row.kind === 'cover' && action === 'position') return { type: 'position', id: row.channel, pos: row.cover_position ?? 0 };
   if (row.kind === 'cover') return { type: 'cover', id: row.channel, go: action as 'open' | 'close' | 'stop' };
   return { type: 'pulse', id: row.channel };
 }
@@ -328,6 +333,7 @@ interface DeviceInput {
   sensorInput: number | null;
   sensorInvert: boolean;
   autoClose: string | null;
+  coverPosition: number | null;
 }
 
 function validDevice(body: unknown): DeviceInput {
@@ -345,12 +351,20 @@ function validDevice(body: unknown): DeviceInput {
     if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse der Steckdose angeben, z. B. 192.168.178.60.');
     const channel = Number(b.channel ?? 1);
     if (!Number.isInteger(channel) || channel < 1 || channel > 10) throw badRequest('Ungültiger Schalter.');
-    return { name, kind, driver, tuyaId, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null };
+    return { name, kind, driver, tuyaId, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null, coverPosition: null };
   }
   if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse des Shelly angeben, z. B. 192.168.178.50.');
   const channel = Number(b.channel ?? 0);
   if (!Number.isInteger(channel) || channel < 0 || channel > 7) throw badRequest('Ungültiger Kanal.');
-  if (kind !== 'garage') return { name, kind, driver, tuyaId: null, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null };
+  if (kind === 'cover') {
+    const raw = b.coverPosition;
+    const coverPosition = raw === null || raw === undefined || raw === '' ? null : Number(raw);
+    if (coverPosition !== null && (!Number.isInteger(coverPosition) || coverPosition < 0 || coverPosition > 100)) {
+      throw badRequest('Die Lieblingsposition muss zwischen 0 und 100 % liegen.');
+    }
+    return { name, kind, driver, tuyaId: null, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null, coverPosition };
+  }
+  if (kind !== 'garage') return { name, kind, driver, tuyaId: null, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null, coverPosition: null };
   const sensorInput = b.sensorInput === null || b.sensorInput === undefined || b.sensorInput === '' ? null : Number(b.sensorInput);
   // Eingänge 0–3, Shelly Plus Add-on ab 100
   if (sensorInput !== null && (!Number.isInteger(sensorInput) || sensorInput < 0 || sensorInput > 255)) throw badRequest('Ungültiger Sensor-Eingang.');
@@ -370,6 +384,7 @@ function validDevice(body: unknown): DeviceInput {
     sensorInput,
     sensorInvert: b.sensorInvert === true,
     autoClose,
+    coverPosition: null,
   };
 }
 
@@ -428,6 +443,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     const action = ((req.body ?? {}) as { action?: string }).action as Action;
     const verb = VERB[row.kind][action];
     if (!verb) throw badRequest('Diese Aktion gibt es für das Gerät nicht.');
+    if (action === 'position' && row.cover_position === null) throw badRequest('Für diese Leinwand ist keine Lieblingsposition eingestellt.');
     if (row.kind === 'garage' && row.sensor_input !== null) {
       // Nur einen Impuls geben, wenn das Tor nicht schon so steht – sonst würde es in die falsche Richtung fahren
       const state = await readGarage(ctx, row).catch(() => null);
@@ -504,9 +520,9 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     const sort = (ctx.db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS s FROM home_devices').get() as { s: number }).s;
     const res = ctx.db
       .prepare(
-        `INSERT INTO home_devices (name, kind, driver, tuya_id, tuya_key, tuya_version, host, channel, sensor_host, sensor_input, sensor_invert, auto_close, sort,
+        `INSERT INTO home_devices (name, kind, driver, tuya_id, tuya_key, tuya_version, host, channel, sensor_host, sensor_input, sensor_invert, auto_close, cover_position, sort,
            created_by, created_at, updated_by, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         d.name,
@@ -521,6 +537,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
         d.sensorInput,
         d.sensorInvert ? 1 : 0,
         d.autoClose,
+        d.coverPosition,
         sort,
         user.id,
         at,
@@ -543,7 +560,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     ctx.db
       .prepare(
         `UPDATE home_devices SET name = ?, kind = ?, driver = ?, tuya_id = ?, tuya_key = ?, tuya_version = ?, host = ?, channel = ?,
-         sensor_host = ?, sensor_input = ?, sensor_invert = ?, auto_close = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+         sensor_host = ?, sensor_input = ?, sensor_invert = ?, auto_close = ?, cover_position = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
         d.name,
@@ -558,6 +575,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
         d.sensorInput,
         d.sensorInvert ? 1 : 0,
         d.autoClose,
+        d.coverPosition,
         user.id,
         ctx.now().toISOString(),
         id,

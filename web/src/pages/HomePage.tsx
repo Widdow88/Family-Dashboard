@@ -6,7 +6,7 @@ import { Tile } from '../components/Tile.tsx';
 import { Group } from '../components/Form.tsx';
 import { HomeDeviceSheet } from '../components/HomeDeviceSheet.tsx';
 
-type Action = 'on' | 'off' | 'open' | 'close' | 'stop';
+type Action = 'on' | 'off' | 'open' | 'close' | 'stop' | 'position';
 
 const COVER_TEXT: Record<NonNullable<HomeDevice['cover']>['state'], string> = {
   open: 'Oben',
@@ -93,9 +93,21 @@ export function HomePage() {
               <button type="button" class="home-button" disabled={!d.online || isBusy(d, 'stop')} onClick={() => void act(d, 'stop')} aria-label={`${d.name} anhalten`}>
                 ■ Stopp
               </button>
-              <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'close')} aria-label={`${d.name} runter`}>
-                ▼ Runter
-              </button>
+              {d.coverPosition !== null ? (
+                <button
+                  type="button"
+                  class="home-button"
+                  disabled={!d.online || isBusy(d)}
+                  onClick={() => void act(d, 'position')}
+                  aria-label={`${d.name} runter auf ${d.coverPosition} %`}
+                >
+                  ▼ {d.coverPosition} %
+                </button>
+              ) : (
+                <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'close')} aria-label={`${d.name} runter`}>
+                  ▼ Runter
+                </button>
+              )}
             </div>
             {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
           </Tile>

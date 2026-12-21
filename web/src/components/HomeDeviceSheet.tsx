@@ -34,6 +34,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
   const [sensorHost, setSensorHost] = useState(device?.sensorHost ?? '');
   const [sensorInvert, setSensorInvert] = useState(device?.sensorInvert ?? false);
   const [autoOn, setAutoOn] = useState(device ? device.autoClose !== null : true);
+  const [coverPos, setCoverPos] = useState(device?.coverPosition !== null && device?.coverPosition !== undefined ? String(device.coverPosition) : '');
   const [autoTime, setAutoTime] = useState(device?.autoClose ?? '20:00');
   const [probe, setProbe] = useState<ShellyProbe | null>(null);
   const [sensorProbe, setSensorProbe] = useState<ShellyProbe | null>(null);
@@ -118,6 +119,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
       sensorInput: kind === 'garage' ? sensorInput : null,
       sensorHost: kind === 'garage' ? sensorHost : '',
       sensorInvert,
+      coverPosition: kind === 'cover' && coverPos.trim() ? Number(coverPos) : null,
       autoClose: kind === 'garage' && autoOn && sensorInput !== null ? autoTime : null,
     };
     try {
@@ -143,6 +145,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
   // Kanäle zur Auswahl: Relais (Schalter/Garagentor) bzw. Rollläden (Leinwand)
   const tuyaChannels = tuyaProbe?.switches.map((sw) => sw.id) ?? [];
   const tuyaName = tuyaList?.find((d) => d.id === tuyaId)?.name;
+  const coverNow = probe?.status.covers.find((c) => c.id === channel)?.position ?? null;
   const channels = probe ? (kind === 'cover' ? probe.status.covers : probe.status.switches).map((c) => c.id) : [];
   const inputs = (sensorProbe ?? probe)?.status.inputs ?? [];
   const sensorNow = inputs.find((i) => i.id === sensorInput);
@@ -152,7 +155,11 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
     <Sheet
       title={device ? device.name : 'Neues Gerät'}
       onClose={onClose}
-      action={{ label: busy ? 'Sichere …' : 'Sichern', disabled: busy || !name.trim() || !host.trim() || (isTuya && !tuyaId), onClick: () => void save() }}
+      action={{
+        label: busy ? 'Sichere …' : 'Sichern',
+        disabled: busy || !name.trim() || !host.trim() || (isTuya && !tuyaId) || (kind === 'cover' && Number(coverPos) > 100),
+        onClick: () => void save(),
+      }}
     >
       <Group>
         <Field label="Name" value={name} onInput={setName} placeholder="z. B. Garagentor" maxLength={60} autoFocus={!device} />
@@ -233,6 +240,24 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
             onChange={(v) => setChannel(Number(v))}
           />
         </div>
+      )}
+      {kind === 'cover' && (
+        <Group
+          footer={`Wie die Favoriten-Position in der Shelly-App (100 % = ganz oben). „▼“ fährt dann nur bis dorthin; leer = ganz runter.${coverNow !== null ? ` Gerade steht sie auf ${coverNow} %.` : ''}`}
+        >
+          <Field
+            label="Lieblingsposition %"
+            value={coverPos}
+            onInput={(v) => setCoverPos(v.replace(/[^0-9]/g, '').slice(0, 3))}
+            placeholder="z. B. 47"
+            inputMode="numeric"
+          />
+          {coverNow !== null && String(coverNow) !== coverPos && (
+            <button type="button" class="row row-button accent" onClick={() => setCoverPos(String(coverNow))}>
+              Aktuelle Position übernehmen ({coverNow} %)
+            </button>
+          )}
+        </Group>
       )}
       {probe && kind === 'cover' && !probe.status.covers.length && (
         <p class="sheet-warning">⚠️ Dieser Shelly ist nicht im Rollladen-Modus (Shelly-App → Gerät → Einstellungen → Gerätetyp „Rollladen“).</p>

@@ -234,4 +234,9 @@ export const migrations: string[] = [
   ALTER TABLE home_devices ADD COLUMN tuya_key TEXT;
   ALTER TABLE home_devices ADD COLUMN tuya_version TEXT;
   `,
+
+  // 13: Leinwand: Lieblingsposition (0–100 %, wie in der Shelly-App), „Runter“ fährt nur bis dorthin
+  `
+  ALTER TABLE home_devices ADD COLUMN cover_position INTEGER;
+  `,
 ];
