@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
-import { currentSubscription, disablePush, enablePush, pushSupport } from '../lib/push.ts';
+import { currentSubscription, disablePush, enablePush, isIos, pushSupport } from '../lib/push.ts';
 import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
 
@@ -21,6 +21,8 @@ const PUSH_HINT: Record<string, string> = {
   'needs-homescreen': 'Auf dem iPhone/iPad erst in Safari „Teilen → Zum Home-Bildschirm“ wählen und das Dashboard über das neue Symbol öffnen (ab iOS 16.4).',
   unsupported: 'Dieser Browser kann keine Mitteilungen empfangen.',
   denied: 'Mitteilungen sind für das Dashboard in den Einstellungen des Geräts ausgeschaltet.',
+  'denied-ios':
+    'Geht nur in der App vom Home-Bildschirm, die über die Adresse für unterwegs (https) angelegt wurde – nicht in einem Fenster mit ✕ und nicht über die Heimnetz-Adresse. Ist es diese App: iPhone-Einstellungen → Mitteilungen → Familie (Name des Symbols) erlauben.',
 };
 
 const KINDS: { kind: Kind; label: string; hint: string }[] = [
@@ -30,7 +32,7 @@ const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'todos', label: '✅ Meine To-Dos', hint: 'Mir zugewiesene To-Dos, die heute fällig oder überfällig sind' },
 ];
 
-/** „Erinnerungen“: pro Person einstellen, woran sie per ntfy-App erinnert wird. */
+/** „Benachrichtigungen“: pro Person einstellen, worüber sie in der App bzw. per ntfy benachrichtigt wird. */
 export function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [rules, setRules] = useState<Rules | null>(null);
@@ -126,20 +128,24 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const customServer = settings && settings.server !== 'https://ntfy.sh';
 
   return (
-    <Sheet title="Erinnerungen" onClose={onClose} action={{ label: 'Sichern', disabled: busy || !rules, onClick: () => void save() }}>
-      <p class="sheet-intro">Erinnerungen kommen als Mitteilung aufs Handy: direkt hier in der Dashboard-App und/oder über die kostenlose App „ntfy“.</p>
+    <Sheet title="Benachrichtigungen" onClose={onClose} action={{ label: 'Sichern', disabled: busy || !rules, onClick: () => void save() }}>
+      <p class="sheet-intro">Benachrichtigungen kommen als Mitteilung aufs Handy: direkt hier in der Dashboard-App und/oder über die kostenlose App „ntfy“.</p>
 
       {settings && rules && (
         <Group
           footer={
             support === 'ok'
               ? `Gilt für dieses Gerät und wirkt sofort.${settings.push.devices > (pushOn ? 1 : 0) ? ` Insgesamt bekommen ${settings.push.devices} deiner Geräte Mitteilungen in der App.` : ''}`
-              : PUSH_HINT[support]
+              : PUSH_HINT[support === 'denied' && isIos() ? 'denied-ios' : support]
           }
         >
           <Toggle label="📱 Mitteilungen in dieser App" checked={pushOn} disabled={support !== 'ok' || pushBusy} onChange={(on) => void togglePush(on)} />
           <Toggle label="📨 Auch über die ntfy-App" checked={rules.ntfy.enabled} onChange={setNtfy} />
         </Group>
+      )}
+
+      {settings && rules && !pushOn && settings.push.devices === 0 && !rules.ntfy.enabled && (
+        <p class="sheet-warning">⚠️ So bekommst du gerade keine Benachrichtigungen. Schalte „Mitteilungen in dieser App“ oder die ntfy-App ein.</p>
       )}
 
       {settings && (pushOn || settings.push.devices > 0) && !rules?.ntfy.enabled && (
@@ -154,7 +160,7 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
         <Group
           footer={`1. Im App Store (oder Google Play) „ntfy“ laden. 2. In der App auf „+“ tippen und diesen Kanal abonnieren${
             customServer ? ` (bei „Anderen Server verwenden“: ${settings.server})` : ''
-          }. 3. „Test-Nachricht senden“ antippen. Den Kanal nicht weitergeben – wer ihn kennt, kann deine Erinnerungen mitlesen.`}
+          }. 3. „Test-Nachricht senden“ antippen. Den Kanal nicht weitergeben – wer ihn kennt, kann deine Benachrichtigungen mitlesen.`}
         >
           <label class="row field">
             <span class="row-label">Kanal</span>

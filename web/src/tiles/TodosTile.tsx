@@ -239,7 +239,7 @@ function TodoSheet({ editor, defaultAssignee }: { editor: ReturnType<typeof useE
           </div>
           <p class="group-footer reminder-hint">
             {reminders.length > 0
-              ? `${recipientText} über die ntfy-App (einrichten im Benutzermenü unter „Erinnerungen“).`
+              ? `${recipientText} über die ntfy-App (einrichten im Benutzermenü unter „Benachrichtigungen“).`
               : 'Mehrere Erinnerungen möglich.'}
           </p>
         </>

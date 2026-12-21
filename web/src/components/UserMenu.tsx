@@ -38,7 +38,7 @@ export function UserMenu() {
         <Sheet title={user.name} onClose={() => setOpen(false)}>
           <Group>
             <button type="button" class="row row-button" onClick={() => { setOpen(false); setNotifyOpen(true); }}>
-              <span>🔔 Erinnerungen</span>
+              <span>🔔 Benachrichtigungen</span>
               <span class="chevron">›</span>
             </button>
             <button type="button" class="row row-button" onClick={() => { setOpen(false); setRemoteOpen(true); }}>

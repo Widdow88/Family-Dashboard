@@ -50,7 +50,7 @@ Wechselrichter muss die **Solar API** eingeschaltet sein (Gen24: Weboberfläche 
 Solar API → „Kommunikation über Solar API aktivieren“). Ein Passwort braucht das Dashboard nicht.
 Die Tageswerte (heute erzeugt/eingespeist) zählt das Dashboard selbst ab dem Start mit.
 
-**Erinnerungen aufs Handy (ntfy):** Angemeldet oben rechts auf den eigenen Kreis → „Erinnerungen“.
+**Erinnerungen aufs Handy (ntfy):** Angemeldet oben rechts auf den eigenen Kreis → „Benachrichtigungen“.
 1. Die kostenlose App **ntfy** laden (App Store / Google Play), kein Konto nötig.
 2. In der App auf „+“ tippen und den im Dashboard angezeigten **Kanal** abonnieren.
 3. Im Dashboard „Test-Nachricht senden“ antippen.
@@ -70,7 +70,7 @@ etwas zu erinnern gibt.
 
 **Türklingel (2N IP Verso):** Klingelt es, macht das Dashboard sofort ein Bild mit der Kamera der
 Klingel, zeigt es in der Kachel „Haustür“ (mit den letzten Besuchen) und schickt es allen aufs Handy,
-die unter „Erinnerungen“ den Schalter „Türklingel“ eingeschaltet haben. Einrichten:
+die unter „Benachrichtigungen“ den Schalter „Türklingel“ eingeschaltet haben. Einrichten:
 1. In der Weboberfläche der Klingel unter *Dienste → HTTP API* die Dienste **System** und **Kamera**
    (und, falls aufgeführt, **Protokoll/Logging**) einschalten, am besten verschlüsselt mit Digest-Anmeldung.
 2. Dort unter *Benutzerkonten* einen eigenen Benutzer anlegen, z. B. `dashboard`, und ihm bei diesen
@@ -114,7 +114,7 @@ PIN-Anmeldung**: Nur Geräte, die zuhause einmal freigeschaltet wurden, sehen do
 Ein freigeschaltetes Gerät ist mit der Person angemeldet, die es freigeschaltet hat. Zuhause ändert sich
 nichts: Das Dashboard bleibt dort ohne Anmeldung lesbar. Fehlversuche beim Code werden begrenzt.
 
-**Mitteilungen direkt in der Dashboard-App:** Unter „Erinnerungen“ den Schalter „📱 Mitteilungen in dieser
+**Mitteilungen direkt in der Dashboard-App:** Unter „Benachrichtigungen“ den Schalter „📱 Mitteilungen in dieser
 App“ einschalten. Das geht nur über HTTPS, also über die Adresse für unterwegs. Am iPhone/iPad (ab iOS 16.4)
 zusätzlich nur aus der App auf dem **Home-Bildschirm** (nicht in Safari). Jedes Gerät wird einzeln
 eingeschaltet; die Mitteilungen kommen dann neben oder statt ntfy („📨 Auch über die ntfy-App“

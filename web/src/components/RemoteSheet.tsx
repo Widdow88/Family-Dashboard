@@ -97,7 +97,7 @@ export function RemoteSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           {!auth.remote && (
-            <Group footer="Öffnet das Dashboard über die Adresse für unterwegs und schaltet dieses Gerät frei. Danach am iPhone dort „Teilen → Zum Home-Bildschirm“.">
+            <Group footer="Öffnet das Dashboard über die Adresse für unterwegs und schaltet dieses Gerät frei. Am iPhone dann in Safari „Teilen → Zum Home-Bildschirm“ – öffnet es sich in einem Fenster mit ✕, erst unten auf 🧭 tippen. Die neue App geht auch zuhause; ein altes Symbol mit der Heimnetz-Adresse kann weg.">
               <button type="button" class="row row-button accent" disabled={busy} onClick={() => void pairThisDevice()}>
                 Dieses Gerät freischalten
               </button>

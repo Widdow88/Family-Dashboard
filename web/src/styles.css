@@ -1185,6 +1185,12 @@ button:disabled {
   margin: 0.25rem 0 1rem;
 }
 
+.sheet-warning {
+  color: var(--orange, #ff9500);
+  font-size: 0.9rem;
+  margin: -0.6rem 1rem 1.4rem;
+}
+
 /* Inset-Grouped-Listen */
 
 .group-wrap {
