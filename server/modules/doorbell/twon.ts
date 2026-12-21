@@ -33,14 +33,27 @@ interface RawResponse {
   body: Buffer;
 }
 
-export type Requester = (url: URL, headers: Record<string, string>, timeoutMs: number, signal?: AbortSignal) => Promise<RawResponse>;
+/** Ohne body: GET; mit body: POST (z. B. JSON für die Reolink-Anmeldung) */
+export type Requester = (
+  url: URL,
+  headers: Record<string, string>,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  body?: { data: string; type: string },
+) => Promise<RawResponse>;
 
 /** Standard-Requester über node:http/https (fetch kann keine selbst ausgestellten Zertifikate) */
-export const nodeRequester: Requester = (url, headers, timeoutMs, signal) =>
+export const nodeRequester: Requester = (url, headers, timeoutMs, signal, body) =>
   new Promise((resolve, reject) => {
     const req = (url.protocol === 'https:' ? httpsRequest : httpRequest)(
       url,
-      { method: 'GET', headers, rejectUnauthorized: false, timeout: timeoutMs, signal },
+      {
+        method: body ? 'POST' : 'GET',
+        headers: body ? { ...headers, 'Content-Type': body.type, 'Content-Length': String(Buffer.byteLength(body.data)) } : headers,
+        rejectUnauthorized: false,
+        timeout: timeoutMs,
+        signal,
+      },
       (res: IncomingMessage) => {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -61,7 +74,7 @@ export const nodeRequester: Requester = (url, headers, timeoutMs, signal) =>
     );
     req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung')));
     req.on('error', reject);
-    req.end();
+    req.end(body?.data);
   });
 
 interface Challenge {

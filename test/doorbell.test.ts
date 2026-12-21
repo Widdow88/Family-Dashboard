@@ -114,15 +114,31 @@ function fake2N(opts: { scheme?: 'digest' | 'basic'; user?: string; password?: s
 const REOLINK_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 9), Buffer.from([0xff, 0xd9])]);
 
 /** Nachgebaute Reolink-Kamera: Snap mit Zugangsdaten als Parameter, Fehler als JSON wie im Original */
-function fakeReolink(user = 'zuschauer', password = 'g&h #1') {
+function fakeReolink(user = 'zuschauer', password = 'g&h #1', opts: { tokenOnly?: boolean } = {}) {
   let snaps = 0;
-  const server: Server = createServer((req, res) => {
+  let logins = 0;
+  const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://x');
+    const fail = (detail: string, rspCode: number) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(JSON.stringify([{ cmd: url.searchParams.get('cmd'), code: 1, error: { detail, rspCode } }]));
+    };
+    if (url.pathname === '/cgi-bin/api.cgi' && url.searchParams.get('cmd') === 'Login' && req.method === 'POST') {
+      let raw = '';
+      for await (const c of req) raw += c;
+      const u = JSON.parse(raw)[0]?.param?.User ?? {};
+      if (u.userName !== user || u.password !== password) return fail('login failed', -7);
+      logins++;
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end(JSON.stringify([{ cmd: 'Login', code: 0, value: { Token: { leaseTime: 3600, name: 'tok123' } } }]));
+    }
     if (url.pathname !== '/cgi-bin/api.cgi' || url.searchParams.get('cmd') !== 'Snap') {
       res.writeHead(404);
       return res.end();
     }
-    if (url.searchParams.get('user') !== user || url.searchParams.get('password') !== password) {
+    if (url.searchParams.get('token')) {
+      if (url.searchParams.get('token') !== 'tok123') return fail('please login first', -6);
+    } else if (opts.tokenOnly || url.searchParams.get('user') !== user || url.searchParams.get('password') !== password) {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       return res.end(JSON.stringify([{ cmd: 'Snap', code: 1, error: { detail: 'invalid user', rspCode: -27 } }]));
     }
@@ -133,6 +149,9 @@ function fakeReolink(user = 'zuschauer', password = 'g&h #1') {
   return {
     get snaps() {
       return snaps;
+    },
+    get logins() {
+      return logins;
     },
     async start() {
       await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -229,6 +248,17 @@ describe('Eigene Kamera (Reolink)', () => {
     cleanup.push(cam.close);
     const photo = await new SnapshotCamera({ host, user: 'zuschauer', password: 'g&h #1' }).snapshot();
     expect(photo.equals(REOLINK_JPEG)).toBe(true);
+  });
+
+  it('nimmt die Kamera Benutzer/Passwort in der Adresse nicht an: Anmeldung per Token', async () => {
+    const cam = fakeReolink('zuschauer', 'g&h #1', { tokenOnly: true });
+    const host = await cam.start();
+    cleanup.push(cam.close);
+    const camera = new SnapshotCamera({ host, user: 'zuschauer', password: 'g&h #1' });
+    expect((await camera.snapshot()).equals(REOLINK_JPEG)).toBe(true);
+    expect((await camera.snapshot()).equals(REOLINK_JPEG)).toBe(true);
+    expect(cam.logins).toBe(1); // Token wird wiederverwendet
+    expect(cam.snaps).toBe(2);
   });
 
   it('sagt klar, wenn das Passwort falsch ist – ohne Passwort in der Meldung', async () => {
