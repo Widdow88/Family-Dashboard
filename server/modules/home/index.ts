@@ -3,9 +3,12 @@ import type { DashboardModule, ModuleContext } from '../../core/module.ts';
 import { HttpError, badRequest, noContent, notFound, parseId, requireAdmin, requireUser } from '../../core/http.ts';
 import { toLocal } from '../../core/recurrence.ts';
 import { ShellyClient, ShellyError, type CoverState, type ShellyAction, type ShellyFetch, type ShellyStatus } from './shelly.ts';
+import { TuyaError, tuyaDetect, tuyaPower, tuyaSet, tuyaStatus, tuyaSwitches, type TuyaVersion } from './tuya.ts';
+import { TuyaCloud, TuyaCloudError, type CloudFetch, type TuyaCloudDevice } from './tuyacloud.ts';
 
 /**
- * Seite „Zuhause“: Garagentor, Leinwand und Schalter/Steckdosen über Shellys im Heimnetz.
+ * Seite „Zuhause“: Garagentor, Leinwand und Schalter/Steckdosen über Shellys im Heimnetz,
+ * Steckdosen auch von Tuya (lokal, Schlüssel einmalig aus dem Tuya-Entwicklerkonto).
  * Die Geräte pflegen Admins im Dashboard (Tabelle home_devices), Zugangsdaten nur SHELLY_USER/SHELLY_PASSWORD.
  * Garagentor optional mit „abends schließen“: zur eingestellten Uhrzeit prüfen und, wenn offen, schließen.
  */
@@ -16,6 +19,10 @@ export interface HomeDevice {
   id: number;
   name: string;
   kind: DeviceKind;
+  /** Shelly oder Tuya (nur Schalter) */
+  driver: 'shelly' | 'tuya';
+  /** Tuya-Geräte-ID (der Geräteschlüssel bleibt im Server) */
+  tuyaId: string | null;
   host: string;
   channel: number;
   sensorHost: string | null;
@@ -59,6 +66,10 @@ interface Row {
   sensor_invert: number;
   auto_close: string | null;
   sort: number;
+  driver: 'shelly' | 'tuya';
+  tuya_id: string | null;
+  tuya_key: string | null;
+  tuya_version: TuyaVersion | null;
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -75,6 +86,13 @@ export function useShellyFetch(ctx: ModuleContext, fetchFn: ShellyFetch): void {
   clients.delete(ctx);
 }
 
+/** Für Tests: Tuya-Port und Cloud-Transport */
+const tuyaHooks = new WeakMap<ModuleContext, { port?: number; cloudFetch?: CloudFetch }>();
+export function useTuyaTest(ctx: ModuleContext, hooks: { port?: number; cloudFetch?: CloudFetch }): void {
+  tuyaHooks.set(ctx, hooks);
+  cloudCache.delete(ctx);
+}
+
 const clients = new WeakMap<ModuleContext, Map<string, ShellyClient>>();
 function client(ctx: ModuleContext, host: string): ShellyClient {
   let map = clients.get(ctx);
@@ -87,25 +105,79 @@ function client(ctx: ModuleContext, host: string): ShellyClient {
 const rows = (ctx: ModuleContext) => ctx.db.prepare('SELECT * FROM home_devices ORDER BY sort, id').all() as unknown as Row[];
 const rowById = (ctx: ModuleContext, id: number) => ctx.db.prepare('SELECT * FROM home_devices WHERE id = ?').get(id) as Row | undefined;
 
-const errorText = (err: unknown) => (err instanceof ShellyError ? err.message : 'Gerät ist nicht erreichbar.');
+const errorText = (err: unknown) =>
+  err instanceof ShellyError || err instanceof TuyaError || err instanceof TuyaCloudError ? err.message : 'Gerät ist nicht erreichbar.';
+
+/** Schlüssel in der Status-Tabelle: Shellys pro Adresse (ein Shelly, mehrere Geräte), Tuya pro Gerät */
+const statusKey = (r: Pick<Row, 'driver' | 'host' | 'id'>) => (r.driver === 'tuya' ? `tuya:${r.id}` : r.host);
+
+const tuyaCfg = (ctx: ModuleContext, r: Pick<Row, 'host' | 'tuya_id' | 'tuya_key' | 'tuya_version'>) => ({
+  host: r.host,
+  id: r.tuya_id ?? '',
+  key: r.tuya_key ?? '',
+  version: (r.tuya_version ?? '3.3') as TuyaVersion,
+  port: tuyaHooks.get(ctx)?.port,
+});
+
+/** Tuya-Geräte vertragen nur eine Verbindung gleichzeitig: Abfragen und Schalten nacheinander */
+const tuyaLocks = new Map<string, Promise<unknown>>();
+function tuyaExclusive<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const prev = tuyaLocks.get(id) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  tuyaLocks.set(id, run);
+  void run.catch(() => {}).finally(() => tuyaLocks.get(id) === run && tuyaLocks.delete(id));
+  return run;
+}
+
+/** Letzter Tuya-Status: höchstens alle 10 s fragen (jede Abfrage ist eine eigene Verbindung) */
+const tuyaCaches = new WeakMap<ModuleContext, Map<number, { at: number; status: ShellyStatus }>>();
+const TUYA_POLL_MS = 10_000;
+
+async function tuyaDeviceStatus(ctx: ModuleContext, r: Row): Promise<ShellyStatus> {
+  let tuyaCache = tuyaCaches.get(ctx);
+  if (!tuyaCache) tuyaCaches.set(ctx, (tuyaCache = new Map()));
+  const cached = tuyaCache.get(r.id);
+  if (cached && Date.now() - cached.at < TUYA_POLL_MS) return cached.status;
+  const dps = await tuyaExclusive(r.tuya_id ?? String(r.id), () => tuyaStatus(tuyaCfg(ctx, r)));
+  const power = tuyaPower(dps);
+  const status: ShellyStatus = {
+    switches: tuyaSwitches(dps).map((sw) => ({ id: sw.id, on: sw.on, power: sw.id === 1 ? power : null })),
+    covers: [],
+    inputs: [],
+  };
+  tuyaCache.set(r.id, { at: Date.now(), status });
+  return status;
+}
 
 /** Status aller beteiligten Shellys, jeder Host nur einmal */
 async function statuses(ctx: ModuleContext, list: Row[]): Promise<Map<string, ShellyStatus | Error>> {
   const hosts = new Set<string>();
+  const tuyas: Row[] = [];
   for (const r of list) {
+    if (r.driver === 'tuya') {
+      tuyas.push(r);
+      continue;
+    }
     hosts.add(r.host);
     if (r.kind === 'garage' && r.sensor_host) hosts.add(r.sensor_host);
   }
   const out = new Map<string, ShellyStatus | Error>();
-  await Promise.all(
-    [...hosts].map(async (h) => {
+  await Promise.all([
+    ...tuyas.map(async (r) => {
+      try {
+        out.set(statusKey(r), await tuyaDeviceStatus(ctx, r));
+      } catch (err) {
+        out.set(statusKey(r), err instanceof Error ? err : new Error(String(err)));
+      }
+    }),
+    ...[...hosts].map(async (h) => {
       try {
         out.set(h, await client(ctx, h).status());
       } catch (err) {
         out.set(h, err instanceof Error ? err : new Error(String(err)));
       }
     }),
-  );
+  ]);
   return out;
 }
 
@@ -120,11 +192,13 @@ export function garageState(row: Pick<Row, 'host' | 'sensor_host' | 'sensor_inpu
 }
 
 function view(row: Row, all: Map<string, ShellyStatus | Error>): HomeDevice {
-  const s = all.get(row.host);
+  const s = all.get(statusKey(row));
   const base: HomeDevice = {
     id: row.id,
     name: row.name,
     kind: row.kind,
+    driver: row.driver,
+    tuyaId: row.tuya_id,
     host: row.host,
     channel: row.channel,
     sensorHost: row.sensor_host,
@@ -144,7 +218,7 @@ function view(row: Row, all: Map<string, ShellyStatus | Error>): HomeDevice {
   }
   if (row.kind === 'switch') {
     const sw = s.switches.find((x) => x.id === row.channel);
-    if (!sw) return { ...base, error: `Kanal ${row.channel} gibt es an diesem Shelly nicht.` };
+    if (!sw) return { ...base, error: row.driver === 'tuya' ? `Schalter ${row.channel} gibt es an dieser Steckdose nicht.` : `Kanal ${row.channel} gibt es an diesem Shelly nicht.` };
     return { ...base, on: sw.on, power: sw.power };
   }
   if (row.kind === 'cover') {
@@ -246,6 +320,8 @@ function shellyAction(row: Row, action: Action): ShellyAction {
 interface DeviceInput {
   name: string;
   kind: DeviceKind;
+  driver: 'shelly' | 'tuya';
+  tuyaId: string | null;
   host: string;
   channel: number;
   sensorHost: string | null;
@@ -261,10 +337,20 @@ function validDevice(body: unknown): DeviceInput {
   const kind = b.kind;
   if (kind !== 'switch' && kind !== 'cover' && kind !== 'garage') throw badRequest('Unbekannte Geräteart.');
   const host = typeof b.host === 'string' ? b.host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') : '';
+  const driver = b.driver === 'tuya' ? 'tuya' : 'shelly';
+  if (driver === 'tuya') {
+    if (kind !== 'switch') throw badRequest('Tuya geht nur für Steckdosen und Schalter.');
+    const tuyaId = typeof b.tuyaId === 'string' ? b.tuyaId.trim() : '';
+    if (!TUYA_ID.test(tuyaId)) throw badRequest('Bitte die Tuya-Steckdose aus der Liste wählen.');
+    if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse der Steckdose angeben, z. B. 192.168.178.60.');
+    const channel = Number(b.channel ?? 1);
+    if (!Number.isInteger(channel) || channel < 1 || channel > 10) throw badRequest('Ungültiger Schalter.');
+    return { name, kind, driver, tuyaId, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null };
+  }
   if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse des Shelly angeben, z. B. 192.168.178.50.');
   const channel = Number(b.channel ?? 0);
   if (!Number.isInteger(channel) || channel < 0 || channel > 7) throw badRequest('Ungültiger Kanal.');
-  if (kind !== 'garage') return { name, kind, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null };
+  if (kind !== 'garage') return { name, kind, driver, tuyaId: null, host, channel, sensorHost: null, sensorInput: null, sensorInvert: false, autoClose: null };
   const sensorInput = b.sensorInput === null || b.sensorInput === undefined || b.sensorInput === '' ? null : Number(b.sensorInput);
   // Eingänge 0–3, Shelly Plus Add-on ab 100
   if (sensorInput !== null && (!Number.isInteger(sensorInput) || sensorInput < 0 || sensorInput > 255)) throw badRequest('Ungültiger Sensor-Eingang.');
@@ -276,6 +362,8 @@ function validDevice(body: unknown): DeviceInput {
   return {
     name,
     kind,
+    driver,
+    tuyaId: null,
     host,
     channel,
     sensorHost: sensorHostRaw && sensorHostRaw !== host ? sensorHostRaw : null,
@@ -283,6 +371,45 @@ function validDevice(body: unknown): DeviceInput {
     sensorInvert: b.sensorInvert === true,
     autoClose,
   };
+}
+
+/** Geräteschlüssel nie in den Verlauf (der Verlauf ist im Dashboard sichtbar) */
+const withoutKey = (r: Row) => ({ ...r, tuya_key: r.tuya_key ? '•••' : null });
+
+const TUYA_ID = /^[A-Za-z0-9]{10,32}$/;
+
+/** Tuya-Cloud nur zum Einrichten: Geräteliste mit Schlüsseln, 10 min im Speicher */
+const cloudCache = new WeakMap<ModuleContext, { at: number; devices: TuyaCloudDevice[] }>();
+const CLOUD_CACHE_MS = 10 * 60_000;
+
+async function cloudDevices(ctx: ModuleContext, fresh = false): Promise<TuyaCloudDevice[]> {
+  const { accessId, accessSecret, region } = ctx.config.tuya;
+  if (!accessId || !accessSecret) {
+    throw badRequest('Für Tuya fehlen TUYA_ACCESS_ID und TUYA_ACCESS_SECRET (Tuya-Entwicklerkonto, siehe README → Zuhause).');
+  }
+  const cached = cloudCache.get(ctx);
+  if (!fresh && cached && Date.now() - cached.at < CLOUD_CACHE_MS) return cached.devices;
+  try {
+    const devices = await new TuyaCloud({ region, accessId, accessSecret }, tuyaHooks.get(ctx)?.cloudFetch).devices();
+    cloudCache.set(ctx, { at: Date.now(), devices });
+    return devices;
+  } catch (err) {
+    throw new HttpError(502, errorText(err));
+  }
+}
+
+/** Schlüssel aus der Cloud holen (neu, falls er sich durch erneutes Koppeln geändert hat) und Protokollversion erkennen */
+async function tuyaSetup(ctx: ModuleContext, tuyaId: string, host: string) {
+  let dev = (await cloudDevices(ctx)).find((d) => d.id === tuyaId);
+  if (!dev) dev = (await cloudDevices(ctx, true)).find((d) => d.id === tuyaId);
+  if (!dev) throw badRequest('Diese Steckdose ist im Tuya-Konto nicht (mehr) zu finden.');
+  if (!dev.key) throw badRequest('Tuya liefert für diese Steckdose keinen Geräteschlüssel.');
+  try {
+    const found = await tuyaExclusive(tuyaId, () => tuyaDetect({ host, id: tuyaId, key: dev.key, port: tuyaHooks.get(ctx)?.port }));
+    return { key: dev.key, version: found.version, dps: found.dps };
+  } catch (err) {
+    throw new HttpError(502, errorText(err));
+  }
 }
 
 function routes(app: FastifyInstance, ctx: ModuleContext): void {
@@ -310,7 +437,12 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
       }
     }
     try {
-      await client(ctx, row.host).run(shellyAction(row, action));
+      if (row.driver === 'tuya') {
+        await tuyaExclusive(row.tuya_id ?? String(row.id), () => tuyaSet(tuyaCfg(ctx, row), { [String(row.channel)]: action === 'on' }));
+        tuyaCaches.get(ctx)?.delete(row.id);
+      } else {
+        await client(ctx, row.host).run(shellyAction(row, action));
+      }
     } catch (err) {
       throw new HttpError(502, errorText(err));
     }
@@ -336,17 +468,65 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     }
   });
 
+  /** Tuya: Geräte aus dem Konto (ohne Schlüssel) zur Auswahl */
+  app.post('/api/home/tuya/devices', async (req) => {
+    requireAdmin(req);
+    const used = new Set(rows(ctx).map((r) => r.tuya_id).filter(Boolean));
+    const list = await cloudDevices(ctx, true);
+    return {
+      devices: list.map((d) => ({ id: d.id, name: d.name, product: d.product, category: d.category, online: d.online, used: used.has(d.id) })),
+    };
+  });
+
+  /** Tuya: Steckdose unter dieser Adresse lokal ansprechen (Version, Schalter, Leistung) */
+  app.post('/api/home/tuya/probe', async (req) => {
+    requireAdmin(req);
+    const b = (req.body ?? {}) as { tuyaId?: unknown; host?: unknown };
+    const tuyaId = String(b.tuyaId ?? '').trim();
+    const host = String(b.host ?? '').trim();
+    if (!TUYA_ID.test(tuyaId)) throw badRequest('Bitte die Tuya-Steckdose aus der Liste wählen.');
+    if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse der Steckdose angeben, z. B. 192.168.178.60.');
+    const found = await tuyaSetup(ctx, tuyaId, host);
+    return { version: found.version, switches: tuyaSwitches(found.dps), power: tuyaPower(found.dps) };
+  });
+
+  const tuyaFields = async (d: DeviceInput) => {
+    if (d.driver !== 'tuya' || !d.tuyaId) return { key: null, version: null };
+    const found = await tuyaSetup(ctx, d.tuyaId, d.host);
+    return { key: found.key, version: found.version };
+  };
+
   app.post('/api/home/devices', async (req, reply) => {
     const user = requireAdmin(req);
     const d = validDevice(req.body);
+    const tuya = await tuyaFields(d);
     const at = ctx.now().toISOString();
     const sort = (ctx.db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS s FROM home_devices').get() as { s: number }).s;
     const res = ctx.db
       .prepare(
-        `INSERT INTO home_devices (name, kind, host, channel, sensor_host, sensor_input, sensor_invert, auto_close, sort, created_by, created_at, updated_by, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO home_devices (name, kind, driver, tuya_id, tuya_key, tuya_version, host, channel, sensor_host, sensor_input, sensor_invert, auto_close, sort,
+           created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(d.name, d.kind, d.host, d.channel, d.sensorHost, d.sensorInput, d.sensorInvert ? 1 : 0, d.autoClose, sort, user.id, at, user.id, at);
+      .run(
+        d.name,
+        d.kind,
+        d.driver,
+        d.tuyaId,
+        tuya.key,
+        tuya.version,
+        d.host,
+        d.channel,
+        d.sensorHost,
+        d.sensorInput,
+        d.sensorInvert ? 1 : 0,
+        d.autoClose,
+        sort,
+        user.id,
+        at,
+        user.id,
+        at,
+      );
     const id = Number(res.lastInsertRowid);
     ctx.audit.record({ actor: user, module: 'home', action: 'create', entityId: id, summary: `${user.name} hat „${d.name}“ zu Zuhause hinzugefügt`, after: d });
     await ctx.refresh();
@@ -359,13 +539,31 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     const before = rowById(ctx, id);
     if (!before) throw notFound('Gerät');
     const d = validDevice(req.body);
+    const tuya = await tuyaFields(d);
     ctx.db
       .prepare(
-        `UPDATE home_devices SET name = ?, kind = ?, host = ?, channel = ?, sensor_host = ?, sensor_input = ?, sensor_invert = ?, auto_close = ?,
-         updated_by = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE home_devices SET name = ?, kind = ?, driver = ?, tuya_id = ?, tuya_key = ?, tuya_version = ?, host = ?, channel = ?,
+         sensor_host = ?, sensor_input = ?, sensor_invert = ?, auto_close = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
       )
-      .run(d.name, d.kind, d.host, d.channel, d.sensorHost, d.sensorInput, d.sensorInvert ? 1 : 0, d.autoClose, user.id, ctx.now().toISOString(), id);
-    ctx.audit.record({ actor: user, module: 'home', action: 'update', entityId: id, summary: `${user.name} hat „${d.name}“ geändert`, before, after: d });
+      .run(
+        d.name,
+        d.kind,
+        d.driver,
+        d.tuyaId,
+        tuya.key,
+        tuya.version,
+        d.host,
+        d.channel,
+        d.sensorHost,
+        d.sensorInput,
+        d.sensorInvert ? 1 : 0,
+        d.autoClose,
+        user.id,
+        ctx.now().toISOString(),
+        id,
+      );
+    tuyaCaches.get(ctx)?.delete(id);
+    ctx.audit.record({ actor: user, module: 'home', action: 'update', entityId: id, summary: `${user.name} hat „${d.name}“ geändert`, before: withoutKey(before), after: d });
     await ctx.refresh();
     return { id };
   });
@@ -376,7 +574,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     const before = rowById(ctx, id);
     if (!before) throw notFound('Gerät');
     ctx.db.prepare('DELETE FROM home_devices WHERE id = ?').run(id);
-    ctx.audit.record({ actor: user, module: 'home', action: 'delete', entityId: id, summary: `${user.name} hat „${before.name}“ aus Zuhause entfernt`, before });
+    ctx.audit.record({ actor: user, module: 'home', action: 'delete', entityId: id, summary: `${user.name} hat „${before.name}“ aus Zuhause entfernt`, before: withoutKey(before) });
     await ctx.refresh();
     return noContent(reply);
   });

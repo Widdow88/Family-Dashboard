@@ -226,4 +226,12 @@ export const migrations: string[] = [
   `
   ALTER TABLE users ADD COLUMN home_access INTEGER NOT NULL DEFAULT 0;
   `,
+
+  // 12: Tuya-Steckdosen lokal (Geräte-ID, lokaler Schlüssel aus dem Tuya-Entwicklerkonto, Protokollversion)
+  `
+  ALTER TABLE home_devices ADD COLUMN driver TEXT NOT NULL DEFAULT 'shelly';
+  ALTER TABLE home_devices ADD COLUMN tuya_id TEXT;
+  ALTER TABLE home_devices ADD COLUMN tuya_key TEXT;
+  ALTER TABLE home_devices ADD COLUMN tuya_version TEXT;
+  `,
 ];

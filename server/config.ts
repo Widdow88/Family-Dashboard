@@ -71,6 +71,13 @@ export interface Config {
     };
   };
   /** Shellys im Heimnetz (Seite „Zuhause“); nur nötig, wenn die Shellys mit Passwort geschützt sind */
+  /** Tuya-Entwicklerkonto (iot.tuya.com) – nur, um die lokalen Geräteschlüssel einmalig zu holen */
+  tuya: {
+    accessId: string;
+    accessSecret: string;
+    /** Rechenzentrum: eu (Standard), weu, us, eus, cn, in */
+    region: string;
+  };
   shelly: {
     /** Benutzer für Gen1-Shellys (Gen2+ nutzen immer „admin“) */
     user: string;
@@ -186,6 +193,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         user: (env.DOORBELL_CAMERA_USER || '').trim(),
         password: env.DOORBELL_CAMERA_PASSWORD || '',
       },
+    },
+    tuya: {
+      accessId: (env.TUYA_ACCESS_ID || '').trim(),
+      accessSecret: (env.TUYA_ACCESS_SECRET || '').trim(),
+      region: (env.TUYA_REGION || 'eu').trim(),
     },
     shelly: {
       user: (env.SHELLY_USER || 'admin').trim(),

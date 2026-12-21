@@ -132,13 +132,13 @@ export function HomePage() {
       {isAdmin && (
         <div class="page home-admin">
           <p class="group-title">Geräte</p>
-          <Group footer="Shellys im Heimnetz. Ist ein Shelly mit Passwort geschützt, in Unraid SHELLY_PASSWORD eintragen.">
+          <Group footer="Shellys und Tuya-Steckdosen im Heimnetz. Ist ein Shelly mit Passwort geschützt, in Unraid SHELLY_PASSWORD eintragen.">
             {devices.map((d) => (
               <button type="button" class="row row-button" onClick={() => setEditing(d)}>
                 <span>
                   {d.kind === 'garage' ? '🚗' : d.kind === 'cover' ? '🎬' : '🔌'} {d.name}
                 </span>
-                <span class="muted">{d.host} ›</span>
+                <span class="muted">{d.driver === 'tuya' ? 'Tuya · ' : ''}{d.host} ›</span>
               </button>
             ))}
             <button type="button" class="row row-button accent" onClick={() => setEditing('new')}>

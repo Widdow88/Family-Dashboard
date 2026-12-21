@@ -137,7 +137,25 @@ Personen, die unter „Familie“ → Person → **🏠 Zuhause** freigegeben si
    wird es bis 30 Minuten später nachgeholt.
 
 Sind die Shellys in ihrer Weboberfläche mit Passwort geschützt, in Unraid `SHELLY_PASSWORD` eintragen
-(alle mit demselben Passwort). Tuya-Steckdosen folgen später.
+(alle mit demselben Passwort).
+
+**Tuya-Steckdosen (Smart Life/Tuya-App) lokal schalten:** Geschaltet wird direkt im Heimnetz (Tuya-Protokoll 3.3,
+3.4 und 3.5, wird selbst erkannt), ohne Umweg über die Tuya-Cloud. Dafür braucht das Dashboard einmalig den
+**Geräteschlüssel** jeder Steckdose, den es aus einem kostenlosen Tuya-Entwicklerkonto holt:
+1. Auf [iot.tuya.com](https://iot.tuya.com) ein Konto anlegen → **Cloud → Development → Create Cloud Project**,
+   Rechenzentrum **Central Europe Data Center** (passend zum Konto der App).
+2. Im Projekt → **Devices → Link App Account → Add App Account**: den QR-Code mit der Tuya- bzw. Smart-Life-App
+   scannen (App → Ich → oben rechts Scannen). Danach stehen die Steckdosen in der Geräteliste.
+3. Unter **Overview** die **Access ID** und das **Access Secret** in Unraid bei `TUYA_ACCESS_ID` und
+   `TUYA_ACCESS_SECRET` eintragen (`TUYA_REGION` = `eu`, solange es Central Europe ist).
+4. Den Steckdosen in der Fritz!Box eine **feste IP** geben.
+5. „Zuhause“ → **Gerät hinzufügen** → Art „Schalter“ → Gerät **Tuya** → **Tuya-Geräte laden**, Steckdose wählen,
+   IP eintragen → **Steckdose prüfen** → Sichern.
+
+Die Schlüssel bleiben im Server und gehen nie an den Browser. Die Cloud wird nur beim Einrichten gefragt; läuft
+der kostenlose Testzeitraum des Tuya-Projekts ab, schalten die Steckdosen trotzdem weiter. Wird eine Steckdose
+in der App neu gekoppelt, ändert sich ihr Schlüssel: dann im Dashboard das Gerät öffnen und erneut sichern.
+Tuya-Steckdosen werden alle 10 Sekunden abgefragt (sie vertragen nur wenige Verbindungen gleichzeitig).
 
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen

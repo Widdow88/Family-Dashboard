@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
-import type { HomeDevice, ShellyProbe } from '../lib/types.ts';
+import type { HomeDevice, ShellyProbe, TuyaCloudDevice, TuyaProbe } from '../lib/types.ts';
 import { Sheet } from './Sheet.tsx';
 import { DangerButton, ErrorText, Field, Group, Segmented, Toggle } from './Form.tsx';
 
@@ -12,12 +12,22 @@ const KIND_OPTIONS: { value: Kind; label: string }[] = [
   { value: 'garage', label: 'Garagentor' },
 ];
 
+type Driver = HomeDevice['driver'];
+const DRIVER_OPTIONS: { value: Driver; label: string }[] = [
+  { value: 'shelly', label: 'Shelly' },
+  { value: 'tuya', label: 'Tuya' },
+];
+
 const errorOf = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 /** Gerät für „Zuhause“ anlegen/ändern (nur Admins). „Shelly prüfen“ zeigt, was der Shelly kann. */
 export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null; onClose: () => void }) {
   const [name, setName] = useState(device?.name ?? '');
   const [kind, setKind] = useState<Kind>(device?.kind ?? 'switch');
+  const [driver, setDriver] = useState<Driver>(device?.driver ?? 'shelly');
+  const [tuyaId, setTuyaId] = useState(device?.tuyaId ?? '');
+  const [tuyaList, setTuyaList] = useState<TuyaCloudDevice[] | null>(null);
+  const [tuyaProbe, setTuyaProbe] = useState<TuyaProbe | null>(null);
   const [host, setHost] = useState(device?.host ?? '');
   const [channel, setChannel] = useState(device?.channel ?? 0);
   const [sensorInput, setSensorInput] = useState<number | null>(device ? device.sensorInput : 0);
@@ -49,12 +59,60 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
     }
   };
 
+  const isTuya = kind === 'switch' && driver === 'tuya';
+
+  const changeDriver = (d: Driver) => {
+    setDriver(d);
+    setProbe(null);
+    setTuyaProbe(null);
+    setError(null);
+    // Tuya zählt Schalter ab 1 (Datenpunkt 1 = erste Steckdose), Shelly ab 0
+    setChannel(d === 'tuya' ? 1 : 0);
+  };
+
+  const loadTuya = async () => {
+    setProbing(true);
+    setError(null);
+    try {
+      const res = await api.post<{ devices: TuyaCloudDevice[] }>('/api/home/tuya/devices', {});
+      setTuyaList(res.devices);
+      if (!res.devices.length) setError('Im Tuya-Konto sind keine Geräte. Ist die Tuya-App im Entwicklerprojekt verknüpft?');
+    } catch (err) {
+      setError(errorOf(err, 'Die Tuya-Geräte ließen sich nicht laden.'));
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  const pickTuya = (d: TuyaCloudDevice) => {
+    setTuyaId(d.id);
+    setTuyaProbe(null);
+    if (!name.trim() || tuyaList?.some((x) => x.name === name)) setName(d.name.slice(0, 60));
+  };
+
+  const checkTuya = async () => {
+    setProbing(true);
+    setError(null);
+    try {
+      const p = await api.post<TuyaProbe>('/api/home/tuya/probe', { tuyaId, host });
+      setTuyaProbe(p);
+      if (p.switches.length && !p.switches.some((sw) => sw.id === channel)) setChannel(p.switches[0].id);
+    } catch (err) {
+      setTuyaProbe(null);
+      setError(errorOf(err, 'Die Steckdose antwortet nicht.'));
+    } finally {
+      setProbing(false);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setError(null);
     const body = {
       name,
       kind,
+      driver: isTuya ? 'tuya' : 'shelly',
+      tuyaId: isTuya ? tuyaId : null,
       host,
       channel,
       sensorInput: kind === 'garage' ? sensorInput : null,
@@ -83,35 +141,105 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
   };
 
   // Kanäle zur Auswahl: Relais (Schalter/Garagentor) bzw. Rollläden (Leinwand)
+  const tuyaChannels = tuyaProbe?.switches.map((sw) => sw.id) ?? [];
+  const tuyaName = tuyaList?.find((d) => d.id === tuyaId)?.name;
   const channels = probe ? (kind === 'cover' ? probe.status.covers : probe.status.switches).map((c) => c.id) : [];
   const inputs = (sensorProbe ?? probe)?.status.inputs ?? [];
   const sensorNow = inputs.find((i) => i.id === sensorInput);
   const garageNow = sensorNow ? (sensorNow.on !== sensorInvert ? 'geschlossen' : 'offen') : null;
 
   return (
-    <Sheet title={device ? device.name : 'Neues Gerät'} onClose={onClose} action={{ label: 'Sichern', disabled: busy || !name.trim() || !host.trim(), onClick: () => void save() }}>
+    <Sheet
+      title={device ? device.name : 'Neues Gerät'}
+      onClose={onClose}
+      action={{ label: busy ? 'Sichere …' : 'Sichern', disabled: busy || !name.trim() || !host.trim() || (isTuya && !tuyaId), onClick: () => void save() }}
+    >
       <Group>
         <Field label="Name" value={name} onInput={setName} placeholder="z. B. Garagentor" maxLength={60} autoFocus={!device} />
       </Group>
       <div class="group-wrap">
-        <Segmented value={kind} options={KIND_OPTIONS} onChange={setKind} />
+        <Segmented value={kind} options={KIND_OPTIONS} onChange={(k) => (setKind(k), k !== 'switch' && driver === 'tuya' && changeDriver('shelly'))} />
       </div>
-
-      <Group footer="IP-Adresse des Shelly (am besten in der Fritz!Box fest vergeben). „Shelly prüfen“ zeigt, was er kann.">
-        <Field label="Shelly-IP" value={host} onInput={(v) => (setHost(v), setProbe(null))} placeholder="192.168.178.50" />
-        <button type="button" class="row row-button accent" disabled={probing || !host.trim()} onClick={() => void check()}>
-          {probing ? 'Prüfe …' : probe ? `✓ ${probe.model} (Gen ${probe.gen})${probe.name ? ` · ${probe.name}` : ''}` : 'Shelly prüfen'}
-        </button>
-      </Group>
-
-      {channels.length > 1 && (
+      {kind === 'switch' && (
         <div class="group-wrap">
-          <p class="group-title">Ausgang</p>
-          <Segmented value={String(channel)} options={channels.map((c) => ({ value: String(c), label: `Kanal ${c + 1}` }))} onChange={(v) => setChannel(Number(v))} />
+          <p class="group-title">Gerät</p>
+          <Segmented value={driver} options={DRIVER_OPTIONS} onChange={changeDriver} />
         </div>
       )}
-      {probe && kind === 'cover' && !probe.status.covers.length && <p class="sheet-warning">⚠️ Dieser Shelly ist nicht im Rollladen-Modus (Shelly-App → Gerät → Einstellungen → Gerätetyp „Rollladen“).</p>}
-      {probe && kind !== 'cover' && !probe.status.switches.length && <p class="sheet-warning">⚠️ Dieser Shelly hat keinen Schalt-Ausgang (oder ist im Rollladen-Modus).</p>}
+
+      {isTuya && (
+        <>
+          <Group footer="Die Liste kommt aus deinem Tuya-Entwicklerkonto (nur zum Einrichten). Geschaltet wird danach direkt im Heimnetz.">
+            {tuyaList?.map((d) => (
+              <button type="button" key={d.id} class="row row-button home-pick" onClick={() => pickTuya(d)}>
+                <span class="home-pick-name">
+                  {d.id === tuyaId ? '✓ ' : ''}
+                  {d.name}
+                </span>
+                <span class="home-pick-sub">
+                  {[d.product, d.used && d.id !== device?.tuyaId ? 'schon eingerichtet' : '', d.online === false ? 'offline' : ''].filter(Boolean).join(' · ')}
+                </span>
+              </button>
+            ))}
+            {!tuyaList && tuyaId && (
+              <div class="row">
+                <span class="row-label">Tuya-ID</span>
+                <span class="home-pick-sub">{tuyaId}</span>
+              </div>
+            )}
+            <button type="button" class="row row-button accent" disabled={probing} onClick={() => void loadTuya()}>
+              {probing && !tuyaList ? 'Lade …' : tuyaList ? 'Liste neu laden' : 'Tuya-Geräte laden'}
+            </button>
+          </Group>
+          <Group footer="IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben). Die Steckdose muss im selben Netz sein wie der Server.">
+            <Field label="Steckdosen-IP" value={host} onInput={(v) => (setHost(v), setTuyaProbe(null))} placeholder="192.168.178.60" />
+            <button type="button" class="row row-button accent" disabled={probing || !host.trim() || !tuyaId} onClick={() => void checkTuya()}>
+              {probing && tuyaList
+                ? 'Prüfe …'
+                : tuyaProbe
+                  ? `✓ ${tuyaName ? `${tuyaName} · ` : ''}Protokoll ${tuyaProbe.version}${tuyaProbe.power !== null ? ` · ${tuyaProbe.power} W` : ''}`
+                  : 'Steckdose prüfen'}
+            </button>
+          </Group>
+          {tuyaChannels.length > 1 && (
+            <div class="group-wrap">
+              <p class="group-title">Schalter</p>
+              <Segmented
+                value={String(channel)}
+                options={tuyaChannels.map((c) => ({ value: String(c), label: `Nr. ${c}` }))}
+                onChange={(v) => setChannel(Number(v))}
+              />
+            </div>
+          )}
+          {tuyaProbe && !tuyaChannels.length && <p class="sheet-warning">⚠️ Die Steckdose meldet keinen Schalter.</p>}
+        </>
+      )}
+
+      {!isTuya && (
+        <Group footer="IP-Adresse des Shelly (am besten in der Fritz!Box fest vergeben). „Shelly prüfen“ zeigt, was er kann.">
+          <Field label="Shelly-IP" value={host} onInput={(v) => (setHost(v), setProbe(null))} placeholder="192.168.178.50" />
+          <button type="button" class="row row-button accent" disabled={probing || !host.trim()} onClick={() => void check()}>
+            {probing ? 'Prüfe …' : probe ? `✓ ${probe.model} (Gen ${probe.gen})${probe.name ? ` · ${probe.name}` : ''}` : 'Shelly prüfen'}
+          </button>
+        </Group>
+      )}
+
+      {!isTuya && channels.length > 1 && (
+        <div class="group-wrap">
+          <p class="group-title">Ausgang</p>
+          <Segmented
+            value={String(channel)}
+            options={channels.map((c) => ({ value: String(c), label: `Kanal ${c + 1}` }))}
+            onChange={(v) => setChannel(Number(v))}
+          />
+        </div>
+      )}
+      {probe && kind === 'cover' && !probe.status.covers.length && (
+        <p class="sheet-warning">⚠️ Dieser Shelly ist nicht im Rollladen-Modus (Shelly-App → Gerät → Einstellungen → Gerätetyp „Rollladen“).</p>
+      )}
+      {!isTuya && probe && kind !== 'cover' && !probe.status.switches.length && (
+        <p class="sheet-warning">⚠️ Dieser Shelly hat keinen Schalt-Ausgang (oder ist im Rollladen-Modus).</p>
+      )}
 
       {kind === 'garage' && (
         <>
@@ -121,7 +249,10 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
               value={sensorInput === null ? 'none' : String(sensorInput)}
               options={[
                 { value: 'none', label: 'Ohne' },
-                ...(inputs.length ? inputs.map((i) => i.id) : [0, 1]).map((id) => ({ value: String(id), label: id >= 100 ? `Add-on ${id - 99}` : `Eingang ${id + 1}` })),
+                ...(inputs.length ? inputs.map((i) => i.id) : [0, 1]).map((id) => ({
+                  value: String(id),
+                  label: id >= 100 ? `Add-on ${id - 99}` : `Eingang ${id + 1}`,
+                })),
               ]}
               onChange={(v) => setSensorInput(v === 'none' ? null : Number(v))}
             />

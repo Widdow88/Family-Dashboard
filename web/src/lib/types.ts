@@ -211,6 +211,9 @@ export interface HomeDevice {
   id: number;
   name: string;
   kind: 'switch' | 'cover' | 'garage';
+  /** Shelly oder Tuya (nur Schalter/Steckdosen) */
+  driver: 'shelly' | 'tuya';
+  tuyaId: string | null;
   host: string;
   channel: number;
   sensorHost: string | null;
@@ -228,6 +231,24 @@ export interface HomeDevice {
 
 export interface HomeData {
   devices: HomeDevice[];
+}
+
+/** Tuya-Gerät aus dem Konto (ohne Schlüssel) */
+export interface TuyaCloudDevice {
+  id: string;
+  name: string;
+  product: string | null;
+  category: string | null;
+  online: boolean | null;
+  /** schon im Dashboard eingerichtet */
+  used: boolean;
+}
+
+/** Antwort von /api/home/tuya/probe */
+export interface TuyaProbe {
+  version: string;
+  switches: { id: number; on: boolean }[];
+  power: number | null;
 }
 
 /** Antwort von /api/home/probe: was der Shelly kann */
