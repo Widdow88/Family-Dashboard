@@ -6,13 +6,15 @@ import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
 
 type Kind = 'waste' | 'birthdays' | 'calendar' | 'todos';
-type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean }; ntfy: { enabled: boolean } };
+type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean }; garage: { enabled: boolean }; ntfy: { enabled: boolean } };
 interface Settings {
   server: string;
   topic: string;
   rules: Rules;
   /** Türklingel eingerichtet? */
   doorbell: boolean;
+  /** Garagentor mit „abends automatisch schließen“ eingerichtet? */
+  garage: boolean;
   /** Mitteilungen in der App: Schlüssel fürs Abo, Anzahl der Geräte dieser Person */
   push: { publicKey: string; devices: number };
 }
@@ -126,6 +128,7 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
 
   const setNtfy = (enabled: boolean) => rules && setRules({ ...rules, ntfy: { enabled } });
   const setDoorbell = (enabled: boolean) => rules && setRules({ ...rules, doorbell: { enabled } });
+  const setGarage = (enabled: boolean) => rules && setRules({ ...rules, garage: { enabled } });
   const update = (kind: Kind, change: Partial<Rules[Kind]>) => rules && setRules({ ...rules, [kind]: { ...rules[kind], ...change } });
   const customServer = settings && settings.server !== 'https://ntfy.sh';
 
@@ -188,6 +191,12 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
       {rules && settings?.doorbell && (
         <Group footer="Sofort, wenn jemand an der Haustür klingelt – mit Bild der Türkamera.">
           <Toggle label="🔔 Türklingel" checked={rules.doorbell?.enabled ?? false} onChange={setDoorbell} />
+        </Group>
+      )}
+
+      {rules && settings?.garage && (
+        <Group footer="Wenn das Garagentor abends noch offen war und automatisch geschlossen wurde – oder sich nicht schließen ließ.">
+          <Toggle label="🚗 Garagentor" checked={rules.garage?.enabled ?? false} onChange={setGarage} />
         </Group>
       )}
 

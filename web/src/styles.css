@@ -2105,3 +2105,94 @@ button:disabled {
 .toggle-row.disabled {
   opacity: 0.45;
 }
+
+/* Zuhause (Garagentor, Leinwand, Schalter) */
+
+.home-status {
+  font-size: 1.9rem;
+  font-weight: 700;
+  margin: 0.2rem 0 0.8rem;
+}
+
+.home-status.is-open {
+  color: var(--orange);
+}
+
+.home-status.is-closed {
+  color: var(--green);
+}
+
+.home-sub {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.home-status .home-sub {
+  display: inline;
+  font-size: 1.1rem;
+}
+
+.home-sub.warn {
+  color: var(--orange);
+}
+
+.home-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.home-button {
+  flex: 1;
+  min-height: 52px;
+  border: none;
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.home-button.primary {
+  background: var(--blue);
+  color: #fff;
+}
+
+.home-button:disabled {
+  opacity: 0.45;
+}
+
+.home-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+
+.home-switches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.home-switches li + li {
+  border-top: 0.5px solid var(--separator, rgba(128, 128, 128, 0.3));
+}
+
+.home-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+
+.home-admin {
+  margin-top: 1.5rem;
+}
+
+.home-admin .row-button {
+  display: flex;
+  justify-content: space-between;
+}

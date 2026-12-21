@@ -191,4 +191,34 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+
+  // 10: Zuhause – Garagentor, Leinwand, Schalter (Shelly im Heimnetz) und automatisches Schließen am Abend
+  `
+  CREATE TABLE home_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('switch', 'cover', 'garage')),
+    host TEXT NOT NULL,
+    channel INTEGER NOT NULL DEFAULT 0,
+    -- Garagentor: Eingang mit dem Tor-Sensor (Reedkontakt), auf diesem oder einem anderen Shelly
+    sensor_host TEXT,
+    sensor_input INTEGER,
+    -- 0: Eingang an = geschlossen, 1: Eingang an = offen
+    sensor_invert INTEGER NOT NULL DEFAULT 0,
+    -- Garagentor: um diese Uhrzeit („HH:MM“) prüfen und schließen, wenn offen; NULL = aus
+    auto_close TEXT,
+    sort INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE home_auto_log (
+    device_id INTEGER NOT NULL REFERENCES home_devices(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    result TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (device_id, day)
+  );
+  `,
 ];

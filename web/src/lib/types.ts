@@ -203,3 +203,39 @@ export interface DoorbellData {
   /** Neueste zuerst; at = Zeitpunkt (ISO), photo = Bild unter /api/doorbell/<id>.jpg */
   rings: { id: number; at: string; photo: boolean }[];
 }
+
+/** Seite „Zuhause“ (Shellys im Heimnetz) */
+export interface HomeDevice {
+  id: number;
+  name: string;
+  kind: 'switch' | 'cover' | 'garage';
+  host: string;
+  channel: number;
+  sensorHost: string | null;
+  sensorInput: number | null;
+  sensorInvert: boolean;
+  /** Garagentor: um diese Uhrzeit prüfen und schließen („HH:MM“), sonst null */
+  autoClose: string | null;
+  online: boolean;
+  error: string | null;
+  on: boolean | null;
+  power: number | null;
+  cover: { state: 'open' | 'closed' | 'opening' | 'closing' | 'stopped'; position: number | null } | null;
+  garage: 'open' | 'closed' | null;
+}
+
+export interface HomeData {
+  devices: HomeDevice[];
+}
+
+/** Antwort von /api/home/probe: was der Shelly kann */
+export interface ShellyProbe {
+  gen: number;
+  model: string;
+  name: string | null;
+  status: {
+    switches: { id: number; on: boolean; power: number | null }[];
+    covers: { id: number; state: string; position: number | null }[];
+    inputs: { id: number; on: boolean }[];
+  };
+}

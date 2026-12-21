@@ -21,6 +21,7 @@ import { EnergyTile } from './tiles/EnergyTile.tsx';
 import { DoorbellTile } from './tiles/DoorbellTile.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { FamilyPage } from './pages/FamilyPage.tsx';
+import { HomePage } from './pages/HomePage.tsx';
 import { RemotePage, codeFromHash } from './pages/RemotePage.tsx';
 
 /** Modul-ID → Kachel. Neue Module hier eintragen. */
@@ -91,6 +92,13 @@ export function App() {
       <>
         <Header title="Verlauf" back onSettings={openSettings} />
         <HistoryPage />
+      </>
+    );
+  } else if (route === '/zuhause') {
+    content = (
+      <>
+        <Header title="Zuhause" back onSettings={openSettings} />
+        <HomePage />
       </>
     );
   } else if (route === '/familie') {

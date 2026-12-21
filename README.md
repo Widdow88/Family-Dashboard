@@ -120,6 +120,24 @@ zusätzlich nur aus der App auf dem **Home-Bildschirm** (nicht in Safari). Jedes
 eingeschaltet; die Mitteilungen kommen dann neben oder statt ntfy („📨 Auch über die ntfy-App“
 abschaltbar). Das Klingelbild kommt auch hier mit.
 
+**Zuhause (Garagentor, Leinwand, Schalter):** Oben auf 🏠 tippen. Die Seite steuert **Shellys** direkt im
+Heimnetz (Gen1 und Plus/Pro/Gen3 werden selbst erkannt) – auch von unterwegs, denn geschaltet wird vom Server zuhause.
+Schalten braucht eine Anmeldung, jeder Tastendruck steht mit Namen im Verlauf.
+1. Den Shellys in der Fritz!Box eine **feste IP** geben.
+2. Als Admin auf der Seite „Zuhause“ → **Gerät hinzufügen**: Name, Art (Schalter, Leinwand, Garagentor), IP,
+   dann **Shelly prüfen**.
+   - **Leinwand:** Der Shelly (z. B. Plus 2PM) muss in der Shelly-App als **Rollladen** eingestellt sein.
+   - **Garagentor:** Das Relais gibt einen Impuls wie ein Taster (1 s). Der Tor-Sensor (Reedkontakt) hängt an einem
+     Eingang; das Blatt zeigt sofort, ob das Tor laut Sensor offen oder zu ist – stimmt es nicht, „Sensor umgekehrt“.
+     „Öffnen“/„Schließen“ geben nur einen Impuls, wenn das Tor nicht schon so steht.
+3. **Abends automatisch schließen** (beim Garagentor, Standard 20:00): Ist das Tor zu der Uhrzeit offen, wird es
+   geschlossen und nach einer Minute nachgesehen. Wer unter „Benachrichtigungen“ **🚗 Garagentor** einschaltet,
+   bekommt Bescheid – auch wenn es sich nicht schließen ließ. Einmal pro Abend; startet der Container gerade neu,
+   wird es bis 30 Minuten später nachgeholt.
+
+Sind die Shellys in ihrer Weboberfläche mit Passwort geschützt, in Unraid `SHELLY_PASSWORD` eintragen
+(alle mit demselben Passwort). Tuya-Steckdosen folgen später.
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

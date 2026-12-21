@@ -4,6 +4,9 @@ import { api } from './api.ts';
 import type { ModuleState, User } from './types.ts';
 import { visibleTiles, type Layout } from './layout.ts';
 
+/** Module, die eine eigene Seite statt einer Kachel haben */
+export const PAGE_MODULES = new Set(['home']);
+
 interface AuthState {
   needsSetup: boolean;
   user: User | null;
@@ -80,7 +83,8 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
   const reloadAll = useCallback(async () => {
     const dash = await api.get<{ modules: ModuleState[] }>('/api/dashboard');
     setModules(Object.fromEntries(dash.modules.map((m) => [m.id, m])));
-    setOrder(dash.modules.map((m) => m.id));
+    // Module mit eigener Seite (Zuhause) erscheinen nicht als Kachel auf der Übersicht
+    setOrder(dash.modules.map((m) => m.id).filter((id) => !PAGE_MODULES.has(id)));
   }, []);
 
   const reloadModule = useCallback(async (id: string) => {

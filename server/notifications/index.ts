@@ -15,6 +15,7 @@ import type { BirthdaysData } from '../modules/birthdays/index.ts';
 import type { CalendarData } from '../modules/calendar/index.ts';
 import { ALL_DAY_TIME, parseReminders, type TodosData } from '../modules/todos/index.ts';
 import type { RingEvent } from '../modules/doorbell/index.ts';
+import type { GarageEvent } from '../modules/home/index.ts';
 
 /**
  * Erinnerungen aufs Handy über ntfy (App für iPhone/Android, kein Konto nötig).
@@ -33,6 +34,8 @@ export interface Rule {
 export type Rules = Record<ReminderKind, Rule> & {
   /** Türklingel: sofort beim Klingeln, mit Bild (keine Uhrzeit) */
   doorbell: { enabled: boolean };
+  /** Garagentor: Meldung, wenn es abends automatisch geschlossen wurde (oder nicht ging) */
+  garage: { enabled: boolean };
   /** Auch an die ntfy-App schicken (zusätzlich zu Mitteilungen in der Dashboard-App) */
   ntfy: { enabled: boolean };
 };
@@ -43,6 +46,7 @@ export const DEFAULT_RULES: Rules = {
   calendar: { enabled: false, time: '07:00' },
   todos: { enabled: false, time: '07:00' },
   doorbell: { enabled: false },
+  garage: { enabled: false },
   ntfy: { enabled: true },
 };
 
@@ -126,6 +130,7 @@ export function parseRules(raw: string | null): Rules {
   return {
     ...Object.fromEntries(KINDS.map((k) => [k, { ...DEFAULT_RULES[k], ...(stored[k] ?? {}) }])),
     doorbell: { enabled: stored.doorbell?.enabled === true },
+    garage: { enabled: stored.garage?.enabled === true },
     // Wer ntfy schon nutzt, behält es; abschalten nur ausdrücklich
     ntfy: { enabled: stored.ntfy?.enabled !== false },
   } as Rules;
@@ -143,6 +148,7 @@ function validRules(body: unknown): Rules {
   }
   const door = (b.doorbell ?? {}) as Record<string, unknown>;
   rules.doorbell = { enabled: door.enabled === true };
+  rules.garage = { enabled: ((b.garage ?? {}) as Record<string, unknown>).enabled === true };
   rules.ntfy = { enabled: ((b.ntfy ?? {}) as Record<string, unknown>).enabled !== false };
   return rules;
 }
@@ -216,6 +222,14 @@ export async function sendNtfyPhoto(fetchFn: Fetch, baseUrl: string, topic: stri
 }
 
 /** Text beim Klingeln, z. B. „Heute um 14:32 Uhr“ */
+/** Text nach dem abendlichen Prüfen des Garagentors */
+export function garageMessage(e: GarageEvent): Message {
+  if (e.result === 'closed') return { title: `${e.name} geschlossen`, message: `War um ${e.time} Uhr noch offen und wurde automatisch geschlossen.`, tags: ['door'] };
+  if (e.result === 'still-open')
+    return { title: `${e.name} ist noch offen!`, message: `Sollte um ${e.time} Uhr automatisch schließen, ist aber noch offen.`, tags: ['warning'], priority: 4 };
+  return { title: `${e.name} nicht erreichbar`, message: `Um ${e.time} Uhr ließ sich nicht prüfen, ob das Tor zu ist.`, tags: ['warning'], priority: 4 };
+}
+
 export function doorbellMessage(at: Date, timeZone: string): Message {
   const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone }).format(at);
   return { title: 'Es klingelt an der Haustür', message: `${time} Uhr`, tags: ['bell'], priority: 4 };
@@ -352,12 +366,16 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   };
 
   const doorbellReady = () => registry.get('doorbell') !== undefined && registry.get('doorbell')?.status !== 'unconfigured';
+  const garageReady = () =>
+    registry.get('home') !== undefined && !!db.prepare("SELECT 1 FROM home_devices WHERE kind = 'garage' AND auto_close IS NOT NULL").get();
   const view = (row: SettingsRow) => ({
     server: config.notify.ntfyUrl,
     topic: row.topic,
     rules: parseRules(row.rules),
     /** Ist eine Türklingel eingerichtet? Sonst blendet die Oberfläche die Einstellung aus. */
     doorbell: doorbellReady(),
+    /** Gibt es ein Garagentor, das abends automatisch schließt? */
+    garage: garageReady(),
     /** Mitteilungen in der Dashboard-App: Schlüssel fürs Abo und wie viele Geräte der Person sie bekommen */
     push: { publicKey: vapidKeys().publicKey, devices: subsOf(row.user_id).length },
   });
@@ -527,6 +545,21 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   const ringListener = (ring: RingEvent) => void onRing(ring);
   opts.bus?.on('doorbell', ringListener);
 
+  /** Garagentor abends geprüft: an alle, die „Garagentor“ eingeschaltet haben */
+  async function onGarage(e: GarageEvent): Promise<void> {
+    const rows = db.prepare('SELECT * FROM notification_settings').all() as unknown as SettingsRow[];
+    const msg = garageMessage(e);
+    for (const row of rows.filter((r) => parseRules(r.rules).garage.enabled)) {
+      try {
+        await deliver(row.user_id, msg, { tag: 'garage', url: '/#/zuhause', urgent: e.result !== 'closed' });
+      } catch (err) {
+        log.warn({ user: row.user_id, err: err instanceof Error ? err.message : String(err) }, 'Garagentor-Nachricht nicht verschickt');
+      }
+    }
+  }
+  const garageListener = (e: GarageEvent) => void onGarage(e);
+  opts.bus?.on('garage', garageListener);
+
   let running = false;
   const timer = setInterval(() => {
     if (running) return;
@@ -539,7 +572,8 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   app.addHook('onClose', async () => {
     clearInterval(timer);
     opts.bus?.off('doorbell', ringListener);
+    opts.bus?.off('garage', garageListener);
   });
 
-  return { tick, onRing };
+  return { tick, onRing, onGarage };
 }

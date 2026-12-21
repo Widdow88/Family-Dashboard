@@ -70,6 +70,12 @@ export interface Config {
       password: string;
     };
   };
+  /** Shellys im Heimnetz (Seite „Zuhause“); nur nötig, wenn die Shellys mit Passwort geschützt sind */
+  shelly: {
+    /** Benutzer für Gen1-Shellys (Gen2+ nutzen immer „admin“) */
+    user: string;
+    password: string;
+  };
   /** Für Unraid: Rechte, auf die der Prozess wechselt, wenn er als root startet. */
   puid: number | null;
   pgid: number | null;
@@ -180,6 +186,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         user: (env.DOORBELL_CAMERA_USER || '').trim(),
         password: env.DOORBELL_CAMERA_PASSWORD || '',
       },
+    },
+    shelly: {
+      user: (env.SHELLY_USER || 'admin').trim(),
+      password: env.SHELLY_PASSWORD || '',
     },
     puid: num(env.PUID),
     pgid: num(env.PGID),
