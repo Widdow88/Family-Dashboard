@@ -77,6 +77,16 @@ die unter „Erinnerungen“ den Schalter „Türklingel“ eingeschaltet haben.
    Diensten nur **Überwachen** geben (kein „Steuern“ – das Dashboard öffnet keine Türen).
    Fehlen Rechte, steht das in der Kachel.
 3. In Unraid `DOORBELL_HOST` (IP der Klingel), `DOORBELL_USER` und `DOORBELL_PASSWORD` eintragen.
+4. Optional, wenn die Klingel selbst kein gutes Bild hat (z. B. weil sie eine externe Kamera nur
+   unzuverlässig einbindet): Bild direkt von einer Kamera holen. In der **Reolink** unter
+   *Einstellungen → System → Benutzer* einen eigenen Benutzer mit der Rolle **Benutzer** anlegen
+   (kein Administrator) und unter *Netzwerk → Erweitert → Server- bzw. Port-Einstellungen* (je nach Firmware) **HTTP** oder **HTTPS**
+   eingeschaltet lassen. Dann `DOORBELL_CAMERA_HOST` (nur die IP der Kamera), `DOORBELL_CAMERA_USER`
+   und `DOORBELL_CAMERA_PASSWORD` eintragen. Andere Marken: als Adresse die vollständige Bild-URL
+   (z. B. `http://…/snapshot.jpg`). Die Klingel meldet dann nur noch das Klingeln.
+
+Im Log des Containers steht bei jedem Klingeln, was passiert ist („Türklingel: Ereignis …“,
+„Bild von der Kamera“, „Klingel-Nachricht verschickt“ bzw. der Grund, warum nicht).
 
 Die Bilder werden im Datenordner unter `doorbell/` gespeichert (die letzten 50 Besuche). Für die
 Nachricht aufs Handy gehen sie über den ntfy-Server (ntfy.sh löscht Anhänge nach wenigen Stunden).

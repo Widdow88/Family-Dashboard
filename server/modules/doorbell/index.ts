@@ -3,11 +3,13 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ModuleError, type DashboardModule, type ModuleContext } from '../../core/module.ts';
 import { notFound } from '../../core/http.ts';
+import { SnapshotCamera } from './camera.ts';
 import { RING_EVENTS, TwoNClient, isRing, pickResolution, type CameraCaps, type Requester } from './twon.ts';
 
 /**
- * Türklingel (2N IP Verso): lauscht im Heimnetz auf das Klingeln, macht sofort ein Bild mit der
- * Kamera der Klingel, merkt sich die letzten Besuche und meldet sie an die Erinnerungen (ntfy).
+ * Türklingel (2N IP Verso): lauscht im Heimnetz auf das Klingeln, macht sofort ein Bild – mit einer
+ * eigenen Kamera (DOORBELL_CAMERA_*, z. B. Reolink), sonst mit der Kamera der Klingel –, merkt sich die
+ * letzten Besuche und meldet sie an die Erinnerungen (ntfy).
  */
 
 export interface Ring {
@@ -104,7 +106,21 @@ export function startListener(ctx: ModuleContext, opts: { minBackoffMs?: number 
     if (changed) void ctx.refresh();
   };
 
+  const cam = ctx.config.doorbell.camera;
+  const camera = cam.host ? new SnapshotCamera(cam, requesters.get(ctx)) : null;
+
   const takePhoto = async (): Promise<Buffer | null> => {
+    if (camera) {
+      try {
+        const started = Date.now();
+        const photo = await camera.snapshot();
+        ctx.log?.info({ ms: Date.now() - started, bytes: photo.length }, 'Türklingel: Bild von der Kamera');
+        return photo;
+      } catch (err) {
+        ctx.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Türklingel: kein Bild von der Kamera');
+        return null;
+      }
+    }
     try {
       caps ??= await client.cameraCaps();
       const { width, height } = pickResolution(caps);
@@ -124,9 +140,11 @@ export function startListener(ctx: ModuleContext, opts: { minBackoffMs?: number 
         const filter = known.length ? RING_EVENTS.filter((e) => known.includes(e)) : RING_EVENTS;
         id = await client.subscribe(filter.length ? filter : RING_EVENTS);
         setState(true, null);
+        ctx.log?.info({ events: filter.length ? filter : RING_EVENTS }, 'Türklingel: verbunden, warte aufs Klingeln');
         backoff = minBackoff;
         while (!abort.signal.aborted) {
           const events = await client.pull(id, PULL_SECONDS, abort.signal);
+          for (const e of events) ctx.log?.info({ event: e.event, params: e.params ?? {} }, 'Türklingel: Ereignis');
           if (!events.some(isRing)) continue;
           const now = ctx.now();
           if (now.getTime() - lastRing < RING_DEDUP_MS) continue;

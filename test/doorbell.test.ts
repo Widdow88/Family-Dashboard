@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TwoNClient, digestHeader, isRing, parseChallenge, pickResolution } from '../server/modules/doorbell/twon.ts';
 import { doorbellModule } from '../server/modules/doorbell/index.ts';
+import { SnapshotCamera, reolinkBases } from '../server/modules/doorbell/camera.ts';
 import { doorbellMessage, parseRules } from '../server/notifications/index.ts';
 import { doorbellUrl } from '../server/config.ts';
 import { testApp, withFamily } from './helpers.ts';
@@ -109,6 +110,38 @@ function fake2N(opts: { scheme?: 'digest' | 'basic'; user?: string; password?: s
   };
 }
 
+/** Bild der eigenen Kamera (anders als das der Klingel, damit man die Quelle unterscheiden kann) */
+const REOLINK_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 9), Buffer.from([0xff, 0xd9])]);
+
+/** Nachgebaute Reolink-Kamera: Snap mit Zugangsdaten als Parameter, Fehler als JSON wie im Original */
+function fakeReolink(user = 'zuschauer', password = 'g&h #1') {
+  let snaps = 0;
+  const server: Server = createServer((req, res) => {
+    const url = new URL(req.url!, 'http://x');
+    if (url.pathname !== '/cgi-bin/api.cgi' || url.searchParams.get('cmd') !== 'Snap') {
+      res.writeHead(404);
+      return res.end();
+    }
+    if (url.searchParams.get('user') !== user || url.searchParams.get('password') !== password) {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end(JSON.stringify([{ cmd: 'Snap', code: 1, error: { detail: 'login failed', rspCode: -7 } }]));
+    }
+    snaps++;
+    res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+    res.end(REOLINK_JPEG);
+  });
+  return {
+    get snaps() {
+      return snaps;
+    },
+    async start() {
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+      return `127.0.0.1:${(server.address() as AddressInfo).port}`;
+    },
+    close: () => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r()))),
+  };
+}
+
 const waitFor = async (check: () => boolean, ms = 3000) => {
   const end = Date.now() + ms;
   while (!check()) {
@@ -132,6 +165,10 @@ describe('2N-Schnittstelle', () => {
     expect(isRing({ event: 'CallStateChanged', params: { direction: 'outgoing', state: 'ringing' } })).toBe(true);
     expect(isRing({ event: 'CallStateChanged', params: { direction: 'incoming', state: 'ringing' } })).toBe(false);
     expect(isRing({ event: 'CallStateChanged', params: { direction: 'outgoing', state: 'terminated' } })).toBe(false);
+    // neuere Firmware: Rufsitzung
+    expect(isRing({ event: 'CallSessionStateChanged', params: { originator: 'button', state: 'ringing' } })).toBe(true);
+    expect(isRing({ event: 'CallSessionStateChanged', params: { originator: 'incoming', state: 'ringing' } })).toBe(false);
+    expect(isRing({ event: 'CallSessionStateChanged', params: { originator: 'button', state: 'connected' } })).toBe(false);
   });
 
   it('wählt die größte Auflösung bis 1280 px', () => {
@@ -182,6 +219,38 @@ describe('2N-Schnittstelle', () => {
     expect(doorbellUrl('192.168.178.60')).toBe('https://192.168.178.60');
     expect(doorbellUrl('http://192.168.178.60/')).toBe('http://192.168.178.60');
     expect(doorbellUrl('')).toBe('');
+  });
+});
+
+describe('Eigene Kamera (Reolink)', () => {
+  it('holt ein Standbild, auch mit Sonderzeichen im Passwort', async () => {
+    const cam = fakeReolink();
+    const host = await cam.start();
+    cleanup.push(cam.close);
+    const photo = await new SnapshotCamera({ host, user: 'zuschauer', password: 'g&h #1' }).snapshot();
+    expect(photo.equals(REOLINK_JPEG)).toBe(true);
+  });
+
+  it('sagt klar, wenn das Passwort falsch ist – ohne Passwort in der Meldung', async () => {
+    const cam = fakeReolink();
+    const host = await cam.start();
+    cleanup.push(cam.close);
+    const err = await new SnapshotCamera({ host, user: 'zuschauer', password: 'falsch123' }).snapshot().catch((e: Error) => e);
+    expect((err as Error).message).toBe('Anmeldung an der Kamera fehlgeschlagen (Benutzer oder Passwort falsch?).');
+  });
+
+  it('meldet eine nicht erreichbare Kamera ohne Passwort in der Meldung', async () => {
+    const cam = fakeReolink();
+    const host = await cam.start();
+    await cam.close();
+    const err = (await new SnapshotCamera({ host, user: 'zuschauer', password: 'geheim42' }).snapshot().catch((e: Error) => e)) as Error;
+    expect(err.message).toMatch(/^Kamera ist nicht erreichbar/);
+    expect(err.message).not.toContain('geheim42');
+  });
+
+  it('probiert ohne Schema erst http, dann https', () => {
+    expect(reolinkBases('192.168.178.26')).toEqual(['http://192.168.178.26', 'https://192.168.178.26']);
+    expect(reolinkBases('https://192.168.178.26/')).toEqual(['https://192.168.178.26']);
   });
 });
 
@@ -247,6 +316,53 @@ describe('Türklingel im Dashboard', () => {
     expect(img.headers['content-type']).toBe('image/jpeg');
     expect(img.rawPayload.equals(JPEG)).toBe(true);
     expect((await t.app.inject({ method: 'GET', url: '/api/doorbell/999.jpg' })).statusCode).toBe(404);
+  });
+
+  it('mit eigener Kamera: Bild kommt von der Kamera, nicht von der Klingel', async () => {
+    const dev = fake2N();
+    const url = await dev.start();
+    const cam = fakeReolink();
+    const camHost = await cam.start();
+    const dataDir = mkdtempSync(join(tmpdir(), 'fd-doorbell-'));
+    cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    cleanup.push(dev.close, cam.close);
+
+    const sent: { url: string; body: unknown }[] = [];
+    const t = await testApp({
+      modules: [doorbellModule],
+      env: {
+        DATA_DIR: dataDir,
+        DOORBELL_HOST: url,
+        DOORBELL_USER: 'dashboard',
+        DOORBELL_PASSWORD: 'geheim',
+        DOORBELL_CAMERA_HOST: camHost,
+        DOORBELL_CAMERA_USER: 'zuschauer',
+        DOORBELL_CAMERA_PASSWORD: 'g&h #1',
+      },
+      notifyFetch: async (u, init) => {
+        sent.push({ url: u, body: init?.body });
+        return new Response('{}', { status: 200 });
+      },
+    });
+    cleanup.unshift(t.close);
+    const { anna } = await withFamily(t);
+    const settings = (await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: anna } })).json();
+    await t.app.inject({
+      method: 'PUT',
+      url: '/api/me/notifications',
+      headers: { cookie: anna },
+      payload: { rules: { ...settings.rules, doorbell: { enabled: true } } },
+    });
+
+    await waitFor(() => dev.subscribed === 1);
+    dev.ring();
+    await waitFor(() => sent.length >= 1);
+
+    expect(cam.snaps).toBe(1);
+    expect(dev.calls).not.toContain('/api/camera/snapshot');
+    expect(Buffer.from(sent[0].body as Uint8Array).equals(REOLINK_JPEG)).toBe(true);
+    const ring = (await t.app.inject({ method: 'GET', url: '/api/modules/doorbell' })).json().data.rings[0];
+    expect((await t.app.inject({ method: 'GET', url: `/api/doorbell/${ring.id}.jpg` })).rawPayload.equals(REOLINK_JPEG)).toBe(true);
   });
 
   it('Klingel-Text und Regeln', () => {

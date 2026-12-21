@@ -237,14 +237,23 @@ export function pickResolution(caps: CameraCaps): { width: number; height: numbe
   return fitting[0] ?? caps.resolutions.sort((a, b) => a.width * a.height - b.width * b.height)[0] ?? { width: 640, height: 480 };
 }
 
-/** Klingeltaste gedrückt? Ruftasten melden „%1“ … „%54“ (Ziffern der Tastatur nicht). Ersatzweise: ausgehender Anruf klingelt. */
+const RING_STATES = ['ringing', 'alerting', 'ring'];
+
+/**
+ * Klingeltaste gedrückt? Ruftasten melden „%1“ … „%54“ (Ziffern der Tastatur nicht).
+ * Ersatzweise: ausgehender Anruf klingelt (CallStateChanged) bzw. eine Rufsitzung der Klingel klingelt
+ * (CallSessionStateChanged, neuere Firmware) – wie in der 2N-Integration für Home Assistant.
+ */
 export function isRing(e: TwoNEvent): boolean {
   const p = e.params ?? {};
+  const state = String(p.state ?? p.status ?? '').toLowerCase();
+  const direction = String(p.direction ?? '').toLowerCase();
+  const originator = String(p.originator ?? '').toLowerCase();
   if (e.event === 'KeyPressed') return /^%\d{1,2}$/.test(String(p.key ?? ''));
-  if (e.event === 'CallStateChanged') {
-    return String(p.direction ?? '').toLowerCase() === 'outgoing' && ['ringing', 'alerting'].includes(String(p.state ?? '').toLowerCase());
-  }
+  if (direction === 'incoming' || originator === 'incoming') return false;
+  if (e.event === 'CallStateChanged') return direction === 'outgoing' && RING_STATES.includes(state);
+  if (e.event === 'CallSessionStateChanged') return originator !== '' && RING_STATES.includes(state);
   return false;
 }
 
-export const RING_EVENTS = ['KeyPressed', 'CallStateChanged'];
+export const RING_EVENTS = ['KeyPressed', 'CallStateChanged', 'CallSessionStateChanged'];

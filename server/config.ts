@@ -57,6 +57,13 @@ export interface Config {
     /** Benutzer der 2N-HTTP-API (Rechte: Kamera und System/Ereignisse überwachen) */
     user: string;
     password: string;
+    /** Eigene Kamera für das Bild beim Klingeln (z. B. Reolink); leer = Kamera der Klingel */
+    camera: {
+      /** IP der Kamera (Reolink) oder vollständige Bild-Adresse anderer Marken */
+      host: string;
+      user: string;
+      password: string;
+    };
   };
   /** Für Unraid: Rechte, auf die der Prozess wechselt, wenn er als root startet. */
   puid: number | null;
@@ -150,6 +157,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       url: doorbellUrl(env.DOORBELL_HOST || ''),
       user: (env.DOORBELL_USER || '').trim(),
       password: env.DOORBELL_PASSWORD || '',
+      camera: {
+        host: (env.DOORBELL_CAMERA_HOST || '').trim(),
+        user: (env.DOORBELL_CAMERA_USER || '').trim(),
+        password: env.DOORBELL_CAMERA_PASSWORD || '',
+      },
     },
     puid: num(env.PUID),
     pgid: num(env.PGID),

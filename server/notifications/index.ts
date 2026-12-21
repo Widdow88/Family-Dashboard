@@ -382,25 +382,30 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   async function onRing(ring: RingEvent): Promise<void> {
     const rows = db.prepare('SELECT * FROM notification_settings').all() as unknown as SettingsRow[];
     const msg = doorbellMessage(ring.at, config.timeZone);
+    const targets = rows.filter((row) => parseRules(row.rules).doorbell.enabled);
+    if (!targets.length) {
+      log.info({}, 'Klingeln: niemand hat die Erinnerung „Türklingel“ eingeschaltet');
+      return;
+    }
     await Promise.all(
-      rows
-        .filter((row) => parseRules(row.rules).doorbell.enabled)
-        .map(async (row) => {
-          try {
-            if (ring.photo) {
-              try {
-                await sendNtfyPhoto(fetchFn, config.notify.ntfyUrl, row.topic, msg, ring.photo);
-                return;
-              } catch (err) {
-                // z. B. Anhänge auf dem ntfy-Server abgeschaltet → wenigstens die Nachricht ohne Bild
-                log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Bild nicht verschickt, sende ohne Bild');
-              }
+      targets.map(async (row) => {
+        try {
+          if (ring.photo) {
+            try {
+              await sendNtfyPhoto(fetchFn, config.notify.ntfyUrl, row.topic, msg, ring.photo);
+              log.info({ user: row.user_id, photo: true }, 'Klingel-Nachricht verschickt');
+              return;
+            } catch (err) {
+              // z. B. Anhänge auf dem ntfy-Server abgeschaltet → wenigstens die Nachricht ohne Bild
+              log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Bild nicht verschickt, sende ohne Bild');
             }
-            await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
-          } catch (err) {
-            log.warn({ err: err instanceof Error ? err.message : String(err) }, 'Klingel-Nachricht nicht verschickt');
           }
-        }),
+          await sendNtfy(fetchFn, config.notify.ntfyUrl, row.topic, msg);
+          log.info({ user: row.user_id, photo: false }, 'Klingel-Nachricht verschickt');
+        } catch (err) {
+          log.warn({ user: row.user_id, err: err instanceof Error ? err.message : String(err) }, 'Klingel-Nachricht nicht verschickt');
+        }
+      }),
     );
   }
   const ringListener = (ring: RingEvent) => void onRing(ring);
