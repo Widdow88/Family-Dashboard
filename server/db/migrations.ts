@@ -221,4 +221,9 @@ export const migrations: string[] = [
     PRIMARY KEY (device_id, day)
   );
   `,
+
+  // 11: Wer die Seite „Zuhause“ sehen und bedienen darf (Eltern immer; andere nur, wenn freigeschaltet)
+  `
+  ALTER TABLE users ADD COLUMN home_access INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

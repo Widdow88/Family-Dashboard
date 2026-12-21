@@ -77,13 +77,14 @@ export async function buildApp(opts: AppOptions): Promise<App> {
 
   app.get('/api/health', async () => ({ ok: true }));
 
-  app.get('/api/dashboard', async () => ({
+  app.get('/api/dashboard', async (req) => ({
     timeZone: config.timeZone,
-    modules: registry.all(),
+    modules: registry.all().filter((m) => registry.visible(m.id, req.user)),
   }));
 
   app.get('/api/modules/:id', async (req) => {
-    const state = registry.get((req.params as { id: string }).id);
+    const id = (req.params as { id: string }).id;
+    const state = registry.visible(id, req.user) ? registry.get(id) : undefined;
     if (!state) throw notFound('Modul');
     return state;
   });

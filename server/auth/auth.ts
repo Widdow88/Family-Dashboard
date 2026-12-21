@@ -14,6 +14,8 @@ export interface SessionUser {
   color: string;
   avatar: string | null;
   role: Role;
+  /** Darf die Seite „Zuhause“ sehen und bedienen (Eltern immer) */
+  home: boolean;
 }
 
 declare module 'fastify' {
@@ -43,6 +45,7 @@ interface UserRow {
   failed_attempts: number;
   locked_until: string | null;
   layout: string | null;
+  home_access: number;
 }
 
 /** Eigene Ansicht: Reihenfolge der Kacheln und ausgeblendete Kacheln (Modul-IDs). */
@@ -75,7 +78,7 @@ function validLayout(body: unknown): Layout {
 }
 
 function toPublic(row: UserRow): SessionUser {
-  return { id: row.id, name: row.name, color: row.color, avatar: row.avatar ?? null, role: row.role };
+  return { id: row.id, name: row.name, color: row.color, avatar: row.avatar ?? null, role: row.role, home: row.role === 'admin' || row.home_access === 1 };
 }
 
 export interface AuthOptions {
@@ -317,6 +320,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
       if (row.role === 'admin' && adminCount() <= 1) throw badRequest('Es muss mindestens einen Admin geben.');
       updates.role = body.role;
       changes.push('Rolle');
+    }
+    if (body.home !== undefined && (body.home === true) !== (row.home_access === 1)) {
+      if (actor.role !== 'admin') throw new HttpError(403, 'Nur Eltern (Admins) dürfen „Zuhause“ freigeben.');
+      updates.home_access = body.home === true ? 1 : 0;
+      changes.push('Zugriff auf Zuhause');
     }
     if (body.pin !== undefined) {
       updates.pin_hash = await hashPin(validatePin(body.pin));

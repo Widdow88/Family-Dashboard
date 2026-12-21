@@ -122,7 +122,8 @@ abschaltbar). Das Klingelbild kommt auch hier mit.
 
 **Zuhause (Garagentor, Leinwand, Schalter):** Oben auf 🏠 tippen. Die Seite steuert **Shellys** direkt im
 Heimnetz (Gen1 und Plus/Pro/Gen3 werden selbst erkannt) – auch von unterwegs, denn geschaltet wird vom Server zuhause.
-Schalten braucht eine Anmeldung, jeder Tastendruck steht mit Namen im Verlauf.
+Schalten braucht eine Anmeldung, jeder Tastendruck steht mit Namen im Verlauf. **Sichtbar nur für Eltern** und für
+Personen, die unter „Familie“ → Person → **🏠 Zuhause** freigegeben sind; ohne Anmeldung (Wand-Tablet) bleibt sie unsichtbar.
 1. Den Shellys in der Fritz!Box eine **feste IP** geben.
 2. Als Admin auf der Seite „Zuhause“ → **Gerät hinzufügen**: Name, Art (Schalter, Leinwand, Garagentor), IP,
    dann **Shelly prüfen**.

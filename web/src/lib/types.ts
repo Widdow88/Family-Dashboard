@@ -8,6 +8,8 @@ export interface User {
   color: string;
   avatar: string | null;
   role: Role;
+  /** Darf die Seite „Zuhause“ sehen und bedienen (Eltern immer) */
+  home: boolean;
 }
 
 export interface PersonRef {

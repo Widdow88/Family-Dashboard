@@ -48,6 +48,10 @@ export function HomePage() {
   const covers = devices.filter((d) => d.kind === 'cover');
   const switches = devices.filter((d) => d.kind === 'switch');
 
+  if (!state) {
+    return <p class="page-note">{auth.user ? 'Die Seite „Zuhause“ ist für dich nicht freigegeben.' : 'Bitte anmelden, um „Zuhause“ zu sehen.'}</p>;
+  }
+
   return (
     <>
       {state?.data && !devices.length && (

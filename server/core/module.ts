@@ -4,6 +4,7 @@ import type { Config } from '../config.ts';
 import type { Db } from '../db/database.ts';
 import type { EventHub } from './events.ts';
 import type { AuditLog } from './audit.ts';
+import type { SessionUser } from '../auth/auth.ts';
 
 /** Gemeinsame Abhängigkeiten, die jedes Modul bekommt. */
 export interface ModuleContext {
@@ -38,6 +39,8 @@ export interface DashboardModule<T = unknown> {
    * nur wenn das Modul eingerichtet ist; die zurückgegebene Funktion beendet sie wieder.
    */
   start?: (ctx: ModuleContext) => () => void;
+  /** Nur für bestimmte Personen sichtbar (z. B. „Zuhause“); ohne Angabe für alle, auch ohne Anmeldung */
+  visibleTo?: (user: SessionUser | null) => boolean;
 }
 
 /** Fehler mit einer Meldung, die in der Kachel angezeigt werden darf (nie mit Zugangsdaten). */
@@ -98,6 +101,12 @@ export class ModuleRegistry {
       state: { id: module.id, title: module.title, status: 'loading', data: null, updatedAt: null, message: null },
     });
     return ctx;
+  }
+
+  /** Darf diese Person (oder niemand angemeldet) das Modul sehen? */
+  visible(id: string, user: SessionUser | null): boolean {
+    const entry = this.entries.get(id);
+    return !!entry && (entry.module.visibleTo ? entry.module.visibleTo(user) : true);
   }
 
   ids(): string[] {

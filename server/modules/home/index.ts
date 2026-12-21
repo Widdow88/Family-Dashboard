@@ -295,6 +295,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
 
   app.post('/api/home/devices/:id/action', async (req) => {
     const user = requireUser(req);
+    if (!user.home) throw new HttpError(403, 'Die Seite „Zuhause“ ist für dich nicht freigegeben.');
     const row = rowById(ctx, parseId((req.params as { id: string }).id));
     if (!row) throw notFound('Gerät');
     const action = ((req.body ?? {}) as { action?: string }).action as Action;
@@ -384,6 +385,8 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
 export const homeModule: DashboardModule<HomeData> = {
   id: 'home',
   title: 'Zuhause',
+  // Eltern immer, andere nur, wenn freigegeben (Familie → Person → „Zuhause“); ohne Anmeldung nie
+  visibleTo: (user) => user?.home === true,
   intervalMs: 5_000,
   staleAfterMs: 60_000,
   load,

@@ -8,7 +8,8 @@ export function Header({ title, back, onSettings }: { title?: string; back?: boo
   const { auth, online, modules } = useStore();
   // Seite „Zuhause“ nur anbieten, wenn es Geräte gibt (Admins sehen sie zum Einrichten immer)
   const home = modules.home?.data as HomeData | null | undefined;
-  const showHome = !back && modules.home !== undefined && ((home?.devices.length ?? 0) > 0 || auth.user?.role === 'admin');
+  // Der Server liefert „home“ nur an Personen mit Freigabe
+  const showHome = !back && auth.user?.home === true && modules.home !== undefined && ((home?.devices.length ?? 0) > 0 || auth.user.role === 'admin');
   const name = auth.user ? `, ${auth.user.name}` : '';
 
   return (

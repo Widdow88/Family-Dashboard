@@ -151,12 +151,25 @@ describe('Seite „Zuhause“', () => {
     cleanup.push(dev.close);
     const t = await testApp({ modules: [capturingModule().module] });
     cleanup.unshift(t.close);
-    const { anna, lena } = await withFamily(t);
+    const { anna, lena, lenaId } = await withFamily(t);
     const id = (
       await t.app.inject({ method: 'POST', url: '/api/home/devices', headers: { cookie: anna }, payload: { name: 'Garagentor', kind: 'garage', host, sensorInput: 0 } })
     ).json().id;
 
     expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, payload: { action: 'open' } })).statusCode).toBe(401);
+
+    // Kinder sehen „Zuhause“ erst mit Freigabe – ohne Anmeldung nie
+    const ids = async (cookie?: string) =>
+      ((await t.app.inject({ method: 'GET', url: '/api/dashboard', headers: cookie ? { cookie } : {} })).json().modules as { id: string }[]).map((m) => m.id);
+    expect(await ids()).not.toContain('home');
+    expect(await ids(lena)).not.toContain('home');
+    expect(await ids(anna)).toContain('home');
+    expect((await t.app.inject({ method: 'GET', url: '/api/modules/home', headers: { cookie: lena } })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'open' } })).statusCode).toBe(403);
+    expect((await t.app.inject({ method: 'PATCH', url: `/api/users/${lenaId}`, headers: { cookie: lena }, payload: { home: true } })).statusCode).toBe(403);
+    const granted = await t.app.inject({ method: 'PATCH', url: `/api/users/${lenaId}`, headers: { cookie: anna }, payload: { home: true } });
+    expect(granted.json().home).toBe(true);
+    expect(await ids(lena)).toContain('home');
 
     // Tor ist zu → „Schließen“ tut nichts
     const close = await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'close' } });

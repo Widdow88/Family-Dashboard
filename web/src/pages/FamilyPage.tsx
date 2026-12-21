@@ -5,7 +5,7 @@ import type { Role, User } from '../lib/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { Sheet } from '../components/Sheet.tsx';
 import { PinPad } from '../components/PinPad.tsx';
-import { DangerButton, ErrorText, Field, Group, Segmented } from '../components/Form.tsx';
+import { DangerButton, ErrorText, Field, Group, Segmented, Toggle } from '../components/Form.tsx';
 
 const COLORS = ['#007aff', '#ff9500', '#34c759', '#af52de', '#ff2d55', '#5ac8fa', '#ffcc00', '#a2845e', '#ff3b30', '#5856d6'];
 
@@ -58,6 +58,7 @@ function UserSheet({ user, me, onClose }: { user: User | null; me: User; onClose
   const [name, setName] = useState(user?.name ?? '');
   const [color, setColor] = useState(user?.color ?? COLORS[Math.floor(Math.random() * COLORS.length)]);
   const [role, setRole] = useState<Role>(user?.role ?? 'member');
+  const [home, setHome] = useState(user?.home ?? false);
   const [pin, setPin] = useState('');
   const [pinMode, setPinMode] = useState(!user);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +82,7 @@ function UserSheet({ user, me, onClose }: { user: User | null; me: User; onClose
     run(() => {
       if (!user) return api.post('/api/users', { name, color, role, pin });
       const body: Record<string, unknown> = { color };
-      if (isAdmin) Object.assign(body, { name, role });
+      if (isAdmin) Object.assign(body, { name, role, home });
       if (pin) body.pin = pin;
       return api.patch(`/api/users/${user.id}`, body);
     });
@@ -116,6 +117,11 @@ function UserSheet({ user, me, onClose }: { user: User | null; me: User; onClose
               { value: 'admin', label: 'Eltern (Admin)' },
             ]}
           />
+          {user && role === 'member' && (
+            <Group footer="Seite „Zuhause“ mit Garagentor, Leinwand und Schaltern sehen und bedienen. Eltern dürfen das immer.">
+              <Toggle label="🏠 Zuhause" checked={home} onChange={setHome} />
+            </Group>
+          )}
         </>
       )}
       <p class="group-title">{user ? 'PIN ändern' : 'PIN festlegen'}</p>

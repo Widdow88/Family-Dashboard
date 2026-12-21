@@ -150,6 +150,16 @@ export function StoreProvider({ children }: { children: ComponentChildren }) {
     return new Promise((resolve) => loginWaiters.current.push(resolve));
   }, [auth.user]);
 
+  // Wer angemeldet ist, bestimmt, welche Module der Server liefert (z. B. „Zuhause“) → nach An-/Abmelden neu laden
+  const firstAuth = useRef(true);
+  useEffect(() => {
+    if (firstAuth.current) {
+      firstAuth.current = false;
+      return;
+    }
+    if (ready) void reloadAll().catch(() => {});
+  }, [auth.user?.id, auth.user?.home]);
+
   const finishLogin = useCallback(
     (user: User | null) => {
       setLoginRequested(false);

@@ -368,6 +368,7 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   const doorbellReady = () => registry.get('doorbell') !== undefined && registry.get('doorbell')?.status !== 'unconfigured';
   const garageReady = () =>
     registry.get('home') !== undefined && !!db.prepare("SELECT 1 FROM home_devices WHERE kind = 'garage' AND auto_close IS NOT NULL").get();
+  const homeAllowed = (userId: number) => !!db.prepare("SELECT 1 FROM users WHERE id = ? AND (role = 'admin' OR home_access = 1)").get(userId);
   const view = (row: SettingsRow) => ({
     server: config.notify.ntfyUrl,
     topic: row.topic,
@@ -375,7 +376,7 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     /** Ist eine Türklingel eingerichtet? Sonst blendet die Oberfläche die Einstellung aus. */
     doorbell: doorbellReady(),
     /** Gibt es ein Garagentor, das abends automatisch schließt? */
-    garage: garageReady(),
+    garage: garageReady() && homeAllowed(row.user_id),
     /** Mitteilungen in der Dashboard-App: Schlüssel fürs Abo und wie viele Geräte der Person sie bekommen */
     push: { publicKey: vapidKeys().publicKey, devices: subsOf(row.user_id).length },
   });
@@ -549,7 +550,8 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   async function onGarage(e: GarageEvent): Promise<void> {
     const rows = db.prepare('SELECT * FROM notification_settings').all() as unknown as SettingsRow[];
     const msg = garageMessage(e);
-    for (const row of rows.filter((r) => parseRules(r.rules).garage.enabled)) {
+    const allowed = new Set((db.prepare("SELECT id FROM users WHERE role = 'admin' OR home_access = 1").all() as { id: number }[]).map((u) => Number(u.id)));
+    for (const row of rows.filter((r) => parseRules(r.rules).garage.enabled && allowed.has(Number(r.user_id)))) {
       try {
         await deliver(row.user_id, msg, { tag: 'garage', url: '/#/zuhause', urgent: e.result !== 'closed' });
       } catch (err) {
