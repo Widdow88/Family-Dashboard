@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
-import { currentSubscription, disablePush, enablePush, isIos, pushSupport } from '../lib/push.ts';
+import { currentSubscription, disablePush, enablePush, isIos, pushDiagnostics, pushSupport } from '../lib/push.ts';
 import { useStore } from '../lib/store.tsx';
 import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
@@ -140,7 +140,7 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
               ? `Gilt für dieses Gerät und wirkt sofort.${settings.push.devices > (pushOn ? 1 : 0) ? ` Insgesamt bekommen ${settings.push.devices} deiner Geräte Mitteilungen in der App.` : ''}`
               : support === 'needs-https' && auth.publicUrl
                 ? `Diese App ist über ${location.host} ohne https geöffnet – dort gehen keine Mitteilungen. In Safari ${auth.publicUrl.replace(/^https:\/\//, '')} öffnen, „Teilen → Zum Home-Bildschirm“, die neue App per Code freischalten (hier unter „📱 Unterwegs-Zugang → Anderes Gerät freischalten“) und dort einschalten.`
-                : PUSH_HINT[support === 'denied' && isIos() ? 'denied-ios' : support]
+                : `${PUSH_HINT[support === 'denied' && isIos() ? 'denied-ios' : support]} (${pushDiagnostics()})`
           }
         >
           <Toggle label="📱 Mitteilungen in dieser App" checked={pushOn} disabled={support !== 'ok' || pushBusy} onChange={(on) => void togglePush(on)} />

@@ -18,6 +18,13 @@ export function pushSupport(): PushSupport {
   return 'ok';
 }
 
+/** Kurzer Technik-Hinweis für die Fehlersuche, z. B. „https ✓ · Home-Bildschirm ✗ · Push ✓ · Erlaubnis: default“ */
+export function pushDiagnostics(): string {
+  const yes = (v: boolean) => (v ? '✓' : '✗');
+  const permission = 'Notification' in window ? Notification.permission : '–';
+  return `${location.host} · https ${yes(window.isSecureContext)} · Home-Bildschirm ${yes(isStandalone())} · Push ${yes('PushManager' in window)} · Erlaubnis: ${permission}`;
+}
+
 export function registerServiceWorker(): void {
   if (window.isSecureContext && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
