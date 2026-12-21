@@ -129,6 +129,10 @@ export async function sendPush(
     signal: AbortSignal.timeout(15_000),
   });
   if (res.status === 404 || res.status === 410) return 'gone';
-  if (!res.ok) throw new Error(`Push-Dienst antwortet mit HTTP ${res.status}`);
+  if (!res.ok) {
+    // Apple/Google nennen den Grund im Text (z. B. {"reason":"BadJwtToken"}) – kurz mitloggen, enthält keine Geheimnisse
+    const reason = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+    throw new Error(`Push-Dienst antwortet mit HTTP ${res.status}${reason ? `: ${reason}` : ''}`);
+  }
   return 'ok';
 }
