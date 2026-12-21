@@ -124,7 +124,7 @@ function fakeReolink(user = 'zuschauer', password = 'g&h #1') {
     }
     if (url.searchParams.get('user') !== user || url.searchParams.get('password') !== password) {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      return res.end(JSON.stringify([{ cmd: 'Snap', code: 1, error: { detail: 'login failed', rspCode: -7 } }]));
+      return res.end(JSON.stringify([{ cmd: 'Snap', code: 1, error: { detail: 'invalid user', rspCode: -27 } }]));
     }
     snaps++;
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });

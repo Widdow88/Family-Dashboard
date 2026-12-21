@@ -48,13 +48,14 @@ function reolinkError(body: Buffer): string {
     const err = (Array.isArray(data) ? data[0] : data)?.error ?? {};
     const code = Number(err.rspCode);
     const detail = String(err.detail ?? '').toLowerCase();
-    if (code === -6 || code === -7 || detail.includes('login') || detail.includes('password')) {
+    if (detail.includes('locked')) return 'Anmeldung an der Kamera vorübergehend gesperrt (zu viele Fehlversuche).';
+    // „invalid user“ (-27), „login failed“ (-7), „please login first“ (-6), „password wrong“
+    if (code === -6 || code === -7 || code === -27 || detail.includes('login') || detail.includes('password') || detail.includes('invalid user')) {
       return 'Anmeldung an der Kamera fehlgeschlagen (Benutzer oder Passwort falsch?).';
     }
-    if (code === -5 || detail.includes('max session') || detail.includes('locked')) {
-      return 'Kamera nimmt gerade keine Anmeldung an (gesperrt oder zu viele Verbindungen).';
-    }
-    return `Kamera liefert kein Bild (Fehler ${Number.isFinite(code) ? code : '?'}).`;
+    if (code === -5 || detail.includes('max session')) return 'Kamera nimmt gerade keine Anmeldung an (zu viele Verbindungen).';
+    if (code === -26 || detail.includes('ability')) return 'Dem Kamera-Benutzer fehlt das Recht für Standbilder.';
+    return `Kamera liefert kein Bild (Fehler ${Number.isFinite(code) ? code : '?'}${detail ? `: ${detail.slice(0, 60)}` : ''}).`;
   } catch {
     return 'Kamera liefert kein Bild.';
   }
