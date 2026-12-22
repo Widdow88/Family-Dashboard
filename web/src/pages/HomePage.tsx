@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
 import { useModule, useStore } from '../lib/store.tsx';
 import type { HomeData, HomeDevice } from '../lib/types.ts';
-import { Tile } from '../components/Tile.tsx';
+import type { ComponentChildren } from 'preact';
+import { GarageIcon, LampIcon, PlugIcon, ScreenIcon } from '../components/HomeIcons.tsx';
 import { Group } from '../components/Form.tsx';
 import { HomeDeviceSheet } from '../components/HomeDeviceSheet.tsx';
 
@@ -16,7 +17,21 @@ const COVER_TEXT: Record<NonNullable<HomeDevice['cover']>['state'], string> = {
   stopped: 'Angehalten',
 };
 
+/** Angehalten ganz oben/unten heißt einfach „Oben“/„Unten“ */
+const coverState = (c: NonNullable<HomeDevice['cover']>) =>
+  c.state === 'stopped' && c.position !== null ? (c.position >= 99 ? 'open' : c.position <= 1 ? 'closed' : 'stopped') : c.state;
+
 const watts = (w: number | null) => (w === null ? null : w >= 1000 ? `${(w / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(w)} W`);
+
+/** Schlichte Karte: Überschrift einheitlich klein und grau, Zustand zeigen die Symbole */
+function HomeCard({ title, children }: { title: string; children: ComponentChildren }) {
+  return (
+    <section class="tile home-card" aria-label={title}>
+      <h2 class="home-card-title">{title}</h2>
+      {children}
+    </section>
+  );
+}
 
 /** Seite „Zuhause“: Garagentor, Leinwand, Schalter. Schalten braucht eine Anmeldung, Geräte pflegen nur Admins. */
 export function HomePage() {
@@ -24,6 +39,7 @@ export function HomePage() {
   const { auth, ensureLogin } = useStore();
   const [editing, setEditing] = useState<HomeDevice | 'new' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [manage, setManage] = useState(false);
   const [error, setError] = useState<{ id: number; text: string } | null>(null);
   const devices = state?.data?.devices ?? [];
   const isAdmin = auth.user?.role === 'admin';
@@ -46,7 +62,13 @@ export function HomePage() {
 
   const garages = devices.filter((d) => d.kind === 'garage');
   const covers = devices.filter((d) => d.kind === 'cover');
-  const switches = devices.filter((d) => d.kind === 'switch');
+  // Schalter nach Bereich, in der Reihenfolge der Geräte (erster Eintrag bestimmt die Position der Karte)
+  const areas = new Map<string, HomeDevice[]>();
+  for (const d of devices) {
+    if (d.kind !== 'switch') continue;
+    const key = d.area ?? 'Schalter';
+    areas.set(key, [...(areas.get(key) ?? []), d]);
+  }
 
   if (!state) {
     return <p class="page-note">{auth.user ? 'Die Seite „Zuhause“ ist für dich nicht freigegeben.' : 'Bitte anmelden, um „Zuhause“ zu sehen.'}</p>;
@@ -55,73 +77,95 @@ export function HomePage() {
   return (
     <>
       {state?.data && !devices.length && (
-        <p class="page-note">{isAdmin ? 'Noch keine Geräte. Unten „Gerät hinzufügen“ antippen.' : 'Noch keine Geräte eingerichtet.'}</p>
+        <p class="page-note">{isAdmin ? 'Noch keine Geräte. Unten „Geräte verwalten“ → „Gerät hinzufügen“.' : 'Noch keine Geräte eingerichtet.'}</p>
       )}
       <main class="grid">
         {garages.map((d) => {
           const open = d.garage === 'open';
           const closed = d.garage === 'closed';
           return (
-            <Tile key={d.id} title={d.name} icon="🚗" tint={open ? 'var(--orange)' : closed ? 'var(--green)' : 'var(--text-2)'}>
-              <div class={`home-status${open ? ' is-open' : closed ? ' is-closed' : ''}`}>{open ? 'Offen' : closed ? 'Geschlossen' : d.online ? 'Zustand unbekannt' : '–'}</div>
+            <HomeCard key={d.id} title={d.name}>
+              <div class="home-hero">
+                <GarageIcon state={d.garage} />
+                <div>
+                  <div class="home-status">{open ? 'Offen' : closed ? 'Geschlossen' : d.online ? 'Unbekannt' : '–'}</div>
+                  {d.autoClose && <div class="home-sub">Schließt um {d.autoClose} Uhr automatisch</div>}
+                </div>
+              </div>
               <div class="home-actions">
-                <button
-                  type="button"
-                  class="home-button primary"
-                  disabled={isBusy(d) || !d.online}
-                  onClick={() => void act(d, closed ? 'open' : 'close')}
-                >
+                <button type="button" class="home-button" disabled={isBusy(d) || !d.online} onClick={() => void act(d, closed ? 'open' : 'close')}>
                   {isBusy(d) ? '…' : closed ? 'Öffnen' : open ? 'Schließen' : 'Tor bewegen'}
                 </button>
               </div>
-              {d.autoClose && <p class="home-note">🌙 Schließt um {d.autoClose} Uhr automatisch, falls offen</p>}
               {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
-            </Tile>
+            </HomeCard>
           );
         })}
 
-        {covers.map((d) => (
-          <Tile key={d.id} title={d.name} icon="🎬" tint="var(--purple, var(--blue))">
-            <div class="home-status">
-              {d.cover ? COVER_TEXT[d.cover.state] : '–'}
-              {d.cover?.position !== null && d.cover?.position !== undefined && d.cover.state === 'stopped' && <span class="home-sub"> {d.cover.position} %</span>}
-            </div>
-            <div class="home-actions">
-              <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'open')} aria-label={`${d.name} hoch`}>
-                ▲ Hoch
-              </button>
-              <button type="button" class="home-button" disabled={!d.online || isBusy(d, 'stop')} onClick={() => void act(d, 'stop')} aria-label={`${d.name} anhalten`}>
-                ■ Stopp
-              </button>
-              {d.coverPosition !== null ? (
+        {covers.map((d) => {
+          const cs = d.cover ? coverState(d.cover) : null;
+          const down = cs === 'closed' || cs === 'closing' || (cs === 'stopped' && (d.cover?.position ?? 100) < 90);
+          return (
+            <HomeCard key={d.id} title={d.name}>
+              <div class="home-hero">
+                <ScreenIcon down={down} />
+                <div>
+                  <div class="home-status">{d.cover ? COVER_TEXT[coverState(d.cover)] : '–'}</div>
+                  {d.cover && coverState(d.cover) === 'stopped' && d.cover.position !== null && <div class="home-sub">{d.cover.position} %</div>}
+                </div>
+              </div>
+              <div class="home-actions">
+                <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'open')} aria-label={`${d.name} hoch`}>
+                  ▲ Hoch
+                </button>
                 <button
                   type="button"
                   class="home-button"
-                  disabled={!d.online || isBusy(d)}
-                  onClick={() => void act(d, 'position')}
-                  aria-label={`${d.name} runter auf ${d.coverPosition} %`}
+                  disabled={!d.online || isBusy(d, 'stop')}
+                  onClick={() => void act(d, 'stop')}
+                  aria-label={`${d.name} anhalten`}
                 >
-                  ▼ {d.coverPosition} %
+                  ■ Stopp
                 </button>
-              ) : (
-                <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'close')} aria-label={`${d.name} runter`}>
-                  ▼ Runter
-                </button>
-              )}
-            </div>
-            {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
-          </Tile>
-        ))}
+                {d.coverPosition !== null ? (
+                  <button
+                    type="button"
+                    class="home-button"
+                    disabled={!d.online || isBusy(d)}
+                    onClick={() => void act(d, 'position')}
+                    aria-label={`${d.name} runter auf ${d.coverPosition} %`}
+                  >
+                    ▼ {d.coverPosition} %
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    class="home-button"
+                    disabled={!d.online || isBusy(d)}
+                    onClick={() => void act(d, 'close')}
+                    aria-label={`${d.name} runter`}
+                  >
+                    ▼ Runter
+                  </button>
+                )}
+              </div>
+              {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
+            </HomeCard>
+          );
+        })}
 
-        {switches.length > 0 && (
-          <Tile title="Schalter" icon="🔌" tint="var(--blue)">
+        {[...areas].map(([area, list]) => (
+          <HomeCard key={area} title={area}>
             <ul class="home-switches">
-              {switches.map((d) => (
+              {list.map((d) => (
                 <li key={d.id}>
                   <label class="home-switch">
+                    {d.icon === 'lamp' ? <LampIcon on={d.on === true} /> : <PlugIcon on={d.on === true} />}
                     <span class="home-switch-name">
                       {d.name}
-                      {(errorFor(d) || (d.on && watts(d.power))) && <span class={`home-sub${errorFor(d) ? ' warn' : ''}`}>{errorFor(d) ?? watts(d.power)}</span>}
+                      {(errorFor(d) || (d.on && watts(d.power))) && (
+                        <span class={`home-sub${errorFor(d) ? ' warn' : ''}`}>{errorFor(d) ?? watts(d.power)}</span>
+                      )}
                     </span>
                     <input
                       type="checkbox"
@@ -135,32 +179,51 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
-          </Tile>
-        )}
+          </HomeCard>
+        ))}
       </main>
 
       {state?.status === 'error' && <p class="page-note">{state.message}</p>}
 
       {isAdmin && (
         <div class="page home-admin">
-          <p class="group-title">Geräte</p>
-          <Group footer="Shellys und Tuya-Steckdosen im Heimnetz. Ist ein Shelly mit Passwort geschützt, in Unraid SHELLY_PASSWORD eintragen.">
-            {devices.map((d) => (
-              <button type="button" class="row row-button" onClick={() => setEditing(d)}>
-                <span>
-                  {d.kind === 'garage' ? '🚗' : d.kind === 'cover' ? '🎬' : '🔌'} {d.name}
-                </span>
-                <span class="muted">{d.driver === 'tuya' ? 'Tuya · ' : ''}{d.host} ›</span>
-              </button>
-            ))}
-            <button type="button" class="row row-button accent" onClick={() => setEditing('new')}>
-              Gerät hinzufügen
+          <Group>
+            <button type="button" class="row row-button" aria-expanded={manage} onClick={() => setManage(!manage)}>
+              <span>Geräte verwalten</span>
+              <span class="muted">
+                {devices.length} {manage ? '⌃' : '⌄'}
+              </span>
             </button>
           </Group>
+          {manage && (
+            <Group footer="Shellys und Tuya-Steckdosen im Heimnetz. Ist ein Shelly mit Passwort geschützt, in Unraid SHELLY_PASSWORD eintragen.">
+              {devices.map((d) => (
+                <button type="button" class="row row-button" onClick={() => setEditing(d)}>
+                  <span>
+                    {d.name}
+                    {d.kind === 'switch' && <span class="muted"> · {d.area ?? 'Schalter'}</span>}
+                  </span>
+                  <span class="muted">
+                    {d.driver === 'tuya' ? 'Tuya · ' : ''}
+                    {d.host} ›
+                  </span>
+                </button>
+              ))}
+              <button type="button" class="row row-button accent" onClick={() => setEditing('new')}>
+                Gerät hinzufügen
+              </button>
+            </Group>
+          )}
         </div>
       )}
 
-      {editing && <HomeDeviceSheet device={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <HomeDeviceSheet
+          device={editing === 'new' ? null : editing}
+          areas={[...new Set(devices.map((d) => d.area).filter((a): a is string => !!a))]}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
 }

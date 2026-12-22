@@ -221,6 +221,10 @@ export interface HomeDevice {
   sensorInvert: boolean;
   /** Leinwand: Lieblingsposition in % (100 = ganz oben), „Runter“ fährt nur bis dorthin */
   coverPosition: number | null;
+  /** Schalter: Bereich (eigene Karte), null = „Schalter“ */
+  area: string | null;
+  /** Schalter: Symbol, leuchtet wenn an */
+  icon: 'lamp' | 'plug';
   /** Garagentor: um diese Uhrzeit prüfen und schließen („HH:MM“), sonst null */
   autoClose: string | null;
   online: boolean;

@@ -41,7 +41,10 @@ function fakeShelly(opts: { gen: 1 | 2; password?: string; mode?: 'relay' | 'rol
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/shelly') {
-      return json(res, opts.gen === 2 ? { id: realm, model: 'SNSW-001X16EU', gen: 2, name: 'Garage', auth_en: !!opts.password } : { type: 'SHSW-25', auth: !!opts.password });
+      return json(
+        res,
+        opts.gen === 2 ? { id: realm, model: 'SNSW-001X16EU', gen: 2, name: 'Garage', auth_en: !!opts.password } : { type: 'SHSW-25', auth: !!opts.password },
+      );
     }
     if (!authorized(req)) {
       res.writeHead(401, {
@@ -51,7 +54,8 @@ function fakeShelly(opts: { gen: 1 | 2; password?: string; mode?: 'relay' | 'rol
     }
     calls.push(`${url.pathname}${url.search}`);
     if (opts.gen === 2) {
-      if (url.pathname === '/rpc/Shelly.GetStatus') return json(res, { 'switch:0': { id: 0, output: state.output, apower: state.output ? 12.5 : 0 }, 'input:0': { id: 0, state: state.input } });
+      if (url.pathname === '/rpc/Shelly.GetStatus')
+        return json(res, { 'switch:0': { id: 0, output: state.output, apower: state.output ? 12.5 : 0 }, 'input:0': { id: 0, state: state.input } });
       if (url.pathname === '/rpc/Switch.Set') {
         state.output = url.searchParams.get('on') === 'true';
         // Impuls am Garagentor: das Tor fährt zu bzw. auf
@@ -59,7 +63,12 @@ function fakeShelly(opts: { gen: 1 | 2; password?: string; mode?: 'relay' | 'rol
         return json(res, { was_on: false });
       }
     } else {
-      if (url.pathname === '/status') return json(res, { rollers: [{ state: state.roller, current_pos: state.pos, last_direction: 'open' }], meters: [{ power: 0 }], inputs: [{ input: 0 }, { input: 0 }] });
+      if (url.pathname === '/status')
+        return json(res, {
+          rollers: [{ state: state.roller, current_pos: state.pos, last_direction: 'open' }],
+          meters: [{ power: 0 }],
+          inputs: [{ input: 0 }, { input: 0 }],
+        });
       if (url.pathname === '/roller/0') {
         state.roller = url.searchParams.get('go') ?? 'stop';
         return json(res, { state: state.roller });
@@ -83,13 +92,23 @@ function fakeShelly(opts: { gen: 1 | 2; password?: string; mode?: 'relay' | 'rol
 /** homeModule, das seinen Kontext für die Tests herausgibt */
 function capturingModule() {
   const box: { ctx: ModuleContext | null } = { ctx: null };
-  const module = { ...homeModule, routes: (app: Parameters<NonNullable<typeof homeModule.routes>>[0], ctx: ModuleContext) => ((box.ctx = ctx), homeModule.routes!(app, ctx)) };
+  const module = {
+    ...homeModule,
+    routes: (app: Parameters<NonNullable<typeof homeModule.routes>>[0], ctx: ModuleContext) => ((box.ctx = ctx), homeModule.routes!(app, ctx)),
+  };
   return { module, box };
 }
 
 describe('Shelly-Schnittstelle', () => {
   it('liest Gen2- und Gen1-Status und baut die richtigen Befehle', () => {
-    const g2 = parseGen2Status({ 'switch:1': { output: true, apower: 3.2 }, 'switch:0': { output: false }, 'input:0': { state: true }, 'input:1': { state: null }, 'cover:0': { state: 'closing', current_pos: 40 }, sys: {} });
+    const g2 = parseGen2Status({
+      'switch:1': { output: true, apower: 3.2 },
+      'switch:0': { output: false },
+      'input:0': { state: true },
+      'input:1': { state: null },
+      'cover:0': { state: 'closing', current_pos: 40 },
+      sys: {},
+    });
     expect(g2.switches.map((s) => s.id)).toEqual([0, 1]);
     expect(g2.switches[1]).toEqual({ id: 1, on: true, power: 3.2 });
     expect(g2.inputs).toEqual([{ id: 0, on: true }]); // Taster-Eingang (state null) zählt nicht
@@ -160,7 +179,12 @@ describe('Seite „Zuhause“', () => {
     cleanup.unshift(t.close);
     const { anna, lena, lenaId } = await withFamily(t);
     const id = (
-      await t.app.inject({ method: 'POST', url: '/api/home/devices', headers: { cookie: anna }, payload: { name: 'Garagentor', kind: 'garage', host, sensorInput: 0 } })
+      await t.app.inject({
+        method: 'POST',
+        url: '/api/home/devices',
+        headers: { cookie: anna },
+        payload: { name: 'Garagentor', kind: 'garage', host, sensorInput: 0 },
+      })
     ).json().id;
 
     expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, payload: { action: 'open' } })).statusCode).toBe(401);
@@ -172,7 +196,9 @@ describe('Seite „Zuhause“', () => {
     expect(await ids(lena)).not.toContain('home');
     expect(await ids(anna)).toContain('home');
     expect((await t.app.inject({ method: 'GET', url: '/api/modules/home', headers: { cookie: lena } })).statusCode).toBe(404);
-    expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'open' } })).statusCode).toBe(403);
+    expect(
+      (await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'open' } })).statusCode,
+    ).toBe(403);
     expect((await t.app.inject({ method: 'PATCH', url: `/api/users/${lenaId}`, headers: { cookie: lena }, payload: { home: true } })).statusCode).toBe(403);
     const granted = await t.app.inject({ method: 'PATCH', url: `/api/users/${lenaId}`, headers: { cookie: anna }, payload: { home: true } });
     expect(granted.json().home).toBe(true);
@@ -188,7 +214,9 @@ describe('Seite „Zuhause“', () => {
     expect(dev.calls).toContain('/rpc/Switch.Set?id=0&on=true&toggle_after=1');
     expect(dev.state.input).toBe(false); // jetzt offen
 
-    expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'stop' } })).statusCode).toBe(400);
+    expect(
+      (await t.app.inject({ method: 'POST', url: `/api/home/devices/${id}/action`, headers: { cookie: lena }, payload: { action: 'stop' } })).statusCode,
+    ).toBe(400);
 
     const audit = (await t.app.inject({ method: 'GET', url: '/api/audit', headers: { cookie: anna } })).json() as { summary: string }[];
     expect(audit.some((a) => a.summary === 'Lena hat Garagentor geöffnet')).toBe(true);
@@ -203,8 +231,33 @@ describe('Seite „Zuhause“', () => {
     const t = await testApp({ modules: [capturingModule().module] });
     cleanup.unshift(t.close);
     const { anna } = await withFamily(t);
-    const screen = (await t.app.inject({ method: 'POST', url: '/api/home/devices', headers: { cookie: anna }, payload: { name: 'Leinwand', kind: 'cover', host: rollerHost } })).json().id;
-    const lamp = (await t.app.inject({ method: 'POST', url: '/api/home/devices', headers: { cookie: anna }, payload: { name: 'Stehlampe', kind: 'switch', host: plugHost } })).json().id;
+    const screen = (
+      await t.app.inject({
+        method: 'POST',
+        url: '/api/home/devices',
+        headers: { cookie: anna },
+        payload: { name: 'Leinwand', kind: 'cover', host: rollerHost },
+      })
+    ).json().id;
+    const lamp = (
+      await t.app.inject({
+        method: 'POST',
+        url: '/api/home/devices',
+        headers: { cookie: anna },
+        payload: { name: 'Stehlampe', kind: 'switch', host: plugHost, area: '  Lampen ', icon: 'lamp' },
+      })
+    ).json().id;
+    const tooLong = await t.app.inject({
+      method: 'POST',
+      url: '/api/home/devices',
+      headers: { cookie: anna },
+      payload: { name: 'X', kind: 'switch', host: plugHost, area: 'x'.repeat(31) },
+    });
+    expect(tooLong.statusCode).toBe(400);
+    const lampView = (t.registry.get('home')?.data as { devices: { name: string; area: string | null; icon: string }[] }).devices.find(
+      (d) => d.name === 'Stehlampe',
+    );
+    expect(lampView).toMatchObject({ area: 'Lampen', icon: 'lamp' });
 
     let devices = (t.registry.get('home')?.data as { devices: { name: string; cover: unknown; on: boolean | null }[] }).devices;
     expect(devices.find((d) => d.name === 'Leinwand')?.cover).toEqual({ state: 'open', position: 100 });
@@ -212,10 +265,20 @@ describe('Seite „Zuhause“', () => {
     await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'close' } });
     expect(roller.calls).toContain('/roller/0?go=close');
     // Ohne Lieblingsposition gibt es „position“ nicht; mit 47 % fährt „▼“ nur bis dorthin
-    expect((await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'position' } })).statusCode).toBe(400);
-    const edit = await t.app.inject({ method: 'PUT', url: `/api/home/devices/${screen}`, headers: { cookie: anna }, payload: { name: 'Leinwand', kind: 'cover', host: rollerHost, coverPosition: 47 } });
+    expect(
+      (await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'position' } }))
+        .statusCode,
+    ).toBe(400);
+    const edit = await t.app.inject({
+      method: 'PUT',
+      url: `/api/home/devices/${screen}`,
+      headers: { cookie: anna },
+      payload: { name: 'Leinwand', kind: 'cover', host: rollerHost, coverPosition: 47 },
+    });
     expect(edit.statusCode).toBe(200);
-    expect((t.registry.get('home')?.data as { devices: { name: string; coverPosition: number | null }[] }).devices.find((d) => d.name === 'Leinwand')?.coverPosition).toBe(47);
+    expect(
+      (t.registry.get('home')?.data as { devices: { name: string; coverPosition: number | null }[] }).devices.find((d) => d.name === 'Leinwand')?.coverPosition,
+    ).toBe(47);
     await t.app.inject({ method: 'POST', url: `/api/home/devices/${screen}/action`, headers: { cookie: anna }, payload: { action: 'position' } });
     expect(roller.calls).toContain('/roller/0?go=to_pos&roller_pos=47');
     await t.app.inject({ method: 'POST', url: `/api/home/devices/${lamp}/action`, headers: { cookie: anna }, payload: { action: 'on' } });
@@ -250,10 +313,20 @@ describe('Seite „Zuhause“', () => {
     });
     cleanup.unshift(t.close);
     const { anna } = await withFamily(t);
-    await t.app.inject({ method: 'POST', url: '/api/home/devices', headers: { cookie: anna }, payload: { name: 'Garagentor', kind: 'garage', host, sensorInput: 0, autoClose: '20:00' } });
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/home/devices',
+      headers: { cookie: anna },
+      payload: { name: 'Garagentor', kind: 'garage', host, sensorInput: 0, autoClose: '20:00' },
+    });
     const settings = (await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: anna } })).json();
     expect(settings.garage).toBe(true);
-    await t.app.inject({ method: 'PUT', url: '/api/me/notifications', headers: { cookie: anna }, payload: { rules: { ...settings.rules, garage: { enabled: true } } } });
+    await t.app.inject({
+      method: 'PUT',
+      url: '/api/me/notifications',
+      headers: { cookie: anna },
+      payload: { rules: { ...settings.rules, garage: { enabled: true } } },
+    });
 
     dev.state.input = false; // Tor offen
     await autoCloseTick(box.ctx!, 0);

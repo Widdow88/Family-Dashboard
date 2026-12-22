@@ -2220,3 +2220,114 @@ button:disabled {
   color: var(--text-2);
   font-size: 0.85rem;
 }
+
+/* ---------- Zuhause: schlichte Karten, Zustand über Symbole ---------- */
+.home-card-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.home-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.home-hero .home-status {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--text);
+}
+
+.home-icon {
+  flex: none;
+  color: var(--text-3);
+  overflow: visible;
+}
+
+.home-icon path,
+.home-icon rect,
+.home-icon circle {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    fill 0.25s,
+    stroke 0.25s,
+    opacity 0.25s;
+}
+
+.home-icon .glow {
+  stroke: none;
+  opacity: 0.22;
+  filter: blur(4px);
+}
+
+/* Lampe: aus = Umriss, an = leuchtet gelb */
+.home-icon.lamp.on {
+  color: var(--yellow);
+}
+.home-icon.lamp.on .bulb {
+  fill: var(--yellow);
+}
+.home-icon.lamp .glow {
+  fill: var(--yellow);
+}
+
+/* Steckdose: aus = Umriss, an = leuchtet grün */
+.home-icon.plug .hole {
+  fill: currentColor;
+  stroke: none;
+}
+.home-icon.plug.on {
+  color: var(--green);
+}
+.home-icon.plug .glow {
+  fill: var(--green);
+}
+
+/* Garagentor: zu = grün, offen = orange */
+.home-icon.garage {
+  color: var(--text-2);
+}
+.home-icon.garage.closed {
+  color: var(--green);
+}
+.home-icon.garage.open {
+  color: var(--orange);
+}
+.home-icon.garage .door {
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+
+/* Leinwand */
+.home-icon.screen {
+  color: var(--text-2);
+}
+.home-icon.screen .case {
+  fill: currentColor;
+}
+.home-icon.screen .cloth {
+  fill: currentColor;
+  fill-opacity: 0.15;
+}
+
+.home-switch .home-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.home-switch-name {
+  flex: 1;
+  min-width: 0;
+}
+.home-icon.screen .bar {
+  stroke-width: 2.2;
+}

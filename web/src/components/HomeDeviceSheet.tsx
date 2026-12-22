@@ -21,9 +21,11 @@ const DRIVER_OPTIONS: { value: Driver; label: string }[] = [
 const errorOf = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 /** Gerät für „Zuhause“ anlegen/ändern (nur Admins). „Shelly prüfen“ zeigt, was der Shelly kann. */
-export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null; onClose: () => void }) {
+export function HomeDeviceSheet({ device, areas = [], onClose }: { device: HomeDevice | null; areas?: string[]; onClose: () => void }) {
   const [name, setName] = useState(device?.name ?? '');
   const [kind, setKind] = useState<Kind>(device?.kind ?? 'switch');
+  const [area, setArea] = useState(device?.area ?? '');
+  const [icon, setIcon] = useState<HomeDevice['icon']>(device?.icon ?? 'plug');
   const [driver, setDriver] = useState<Driver>(device?.driver ?? 'shelly');
   const [tuyaId, setTuyaId] = useState(device?.tuyaId ?? '');
   const [tuyaList, setTuyaList] = useState<TuyaCloudDevice[] | null>(null);
@@ -138,6 +140,8 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
       sensorInput: kind === 'garage' ? sensorInput : null,
       sensorHost: kind === 'garage' ? sensorHost : '',
       sensorInvert,
+      area: kind === 'switch' ? area : null,
+      icon,
       coverPosition: kind === 'cover' && coverPos.trim() ? Number(coverPos) : null,
       autoClose: kind === 'garage' && autoOn && sensorInput !== null ? autoTime : null,
     };
@@ -336,6 +340,32 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
               {autoOn && <Field label="Uhrzeit" type="time" value={autoTime} onInput={setAutoTime} />}
             </Group>
           )}
+        </>
+      )}
+
+      {kind === 'switch' && (
+        <>
+          <div class="group-wrap">
+            <p class="group-title">Symbol</p>
+            <Segmented
+              value={icon}
+              options={[
+                { value: 'lamp', label: 'Lampe' },
+                { value: 'plug', label: 'Steckdose' },
+              ]}
+              onChange={setIcon}
+            />
+          </div>
+          <Group footer="Jeder Bereich ist eine eigene Karte auf der Seite, z. B. „Lampen“ oder „3D-Drucker“. Leer = „Schalter“.">
+            <Field label="Bereich" value={area} onInput={setArea} placeholder="z. B. Lampen" maxLength={30} />
+            {areas
+              .filter((a) => a !== area.trim())
+              .map((a) => (
+                <button type="button" key={a} class="row row-button accent" onClick={() => setArea(a)}>
+                  → {a}
+                </button>
+              ))}
+          </Group>
         </>
       )}
 

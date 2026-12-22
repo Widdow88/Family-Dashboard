@@ -239,4 +239,16 @@ export const migrations: string[] = [
   `
   ALTER TABLE home_devices ADD COLUMN cover_position INTEGER;
   `,
+
+  // 14: Schalter: Bereich (eigene Karte, z. B. „Lampen“) und Symbol (Lampe/Steckdose).
+  // Startwerte aus dem Namen, im Dashboard jederzeit änderbar.
+  `
+  ALTER TABLE home_devices ADD COLUMN area TEXT;
+  ALTER TABLE home_devices ADD COLUMN icon TEXT NOT NULL DEFAULT 'plug';
+  UPDATE home_devices SET icon = 'lamp' WHERE kind = 'switch'
+    AND (lower(name) LIKE '%lamp%' OR lower(name) LIKE '%licht%' OR lower(name) LIKE '%leucht%' OR lower(name) LIKE '%baum%');
+  UPDATE home_devices SET area = '3D-Drucker' WHERE kind = 'switch'
+    AND (lower(name) LIKE '%bambu%' OR lower(name) LIKE '%drucker%' OR lower(name) LIKE '%prusa%' OR lower(name) LIKE '%printer%');
+  UPDATE home_devices SET area = 'Lampen' WHERE kind = 'switch' AND area IS NULL AND icon = 'lamp';
+  `,
 ];

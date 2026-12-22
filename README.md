@@ -138,6 +138,10 @@ Personen, die unter „Familie“ → Person → **🏠 Zuhause** freigegeben si
    bekommt Bescheid – auch wenn es sich nicht schließen ließ. Einmal pro Abend; startet der Container gerade neu,
    wird es bis 30 Minuten später nachgeholt.
 
+Schalter und Steckdosen lassen sich in **Bereiche** sortieren (z. B. „Lampen“, „3D-Drucker“, je eine Karte) und
+bekommen ein **Symbol**: Lampe (leuchtet gelb, wenn an) oder Steckdose (leuchtet grün). Die Geräteliste zum Einrichten
+steht unten unter **„Geräte verwalten“**.
+
 Sind die Shellys in ihrer Weboberfläche mit Passwort geschützt, in Unraid `SHELLY_PASSWORD` eintragen
 (alle mit demselben Passwort).
 
