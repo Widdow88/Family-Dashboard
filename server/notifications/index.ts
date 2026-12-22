@@ -533,7 +533,8 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
             photo: ring.photo,
             image: ring.photo ? `/api/doorbell/${ring.id}.jpg` : undefined,
             tag: 'doorbell',
-            url: '/',
+            // Antippen öffnet das Bild groß (iPhone zeigt in Web-App-Mitteilungen keine Bilder)
+            url: ring.photo ? '/#/klingel' : '/',
             urgent: true,
           });
           log.info({ user: row.user_id, photo: ring.photo !== null, ntfy: r.ntfy, app: r.push }, 'Klingel-Nachricht verschickt');

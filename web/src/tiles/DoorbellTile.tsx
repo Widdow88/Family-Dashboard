@@ -35,6 +35,21 @@ export function DoorbellTile() {
   // Neues Klingeln → automatisch das neueste zeigen
   useEffect(() => setSelected(null), [rings[0]?.id]);
 
+  // Aus der Mitteilung geöffnet (#/klingel): neuestes Bild gleich groß zeigen
+  useEffect(() => {
+    const check = () => {
+      if (location.hash !== '#/klingel' || !rings[0]?.photo) return;
+      setSelected(null);
+      setFull(true);
+      history.replaceState(null, '', '/');
+      // Route der App zurück auf die Übersicht (replaceState allein meldet das nicht)
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    };
+    check();
+    addEventListener('hashchange', check);
+    return () => removeEventListener('hashchange', check);
+  }, [rings[0]?.id]);
+
   // Ohne Türklingel bleibt die Kachel unsichtbar (optional wie die Fotos).
   if (!state || state.status === 'unconfigured') return null;
 
