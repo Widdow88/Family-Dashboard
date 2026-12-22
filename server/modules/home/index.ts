@@ -489,6 +489,40 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     t.unref?.();
   };
 
+  /** Alle Schalter eines Bereichs (z. B. „Lampen“) an oder aus – ein Eintrag im Verlauf */
+  app.post('/api/home/areas/action', async (req) => {
+    const user = requireUser(req);
+    if (!user.home) throw new HttpError(403, 'Die Seite „Zuhause“ ist für dich nicht freigegeben.');
+    const b = (req.body ?? {}) as { area?: unknown; action?: unknown };
+    const area = typeof b.area === 'string' ? b.area : '';
+    if (b.action !== 'on' && b.action !== 'off') throw badRequest('Diese Aktion gibt es nicht.');
+    const on = b.action === 'on';
+    const list = rows(ctx).filter((r) => r.kind === 'switch' && (r.area ?? 'Schalter') === area);
+    if (!list.length) throw notFound('Bereich');
+    const results = await Promise.all(
+      list.map(async (row) => {
+        try {
+          if (row.driver === 'tuya') {
+            await tuyaExclusive(row.tuya_id ?? String(row.id), () => tuyaSet(tuyaCfg(ctx, row), { [String(row.channel)]: on }));
+            tuyaCaches.get(ctx)?.delete(row.id);
+          } else {
+            await client(ctx, row.host).run(shellyAction(row, b.action as Action));
+          }
+          return null;
+        } catch {
+          return row.name;
+        }
+      }),
+    );
+    const failed = results.filter((n): n is string => n !== null);
+    if (failed.length < list.length) {
+      ctx.audit.record({ actor: user, module: 'home', action: 'update', entityId: null, summary: `${user.name} hat alle ${area} ${on ? 'eingeschaltet' : 'ausgeschaltet'}` });
+    }
+    refreshSoon();
+    if (failed.length === list.length) throw new HttpError(502, 'Keines der Geräte war erreichbar.');
+    return { ok: true, failed };
+  });
+
   app.post('/api/home/devices/:id/action', async (req) => {
     const user = requireUser(req);
     if (!user.home) throw new HttpError(403, 'Die Seite „Zuhause“ ist für dich nicht freigegeben.');

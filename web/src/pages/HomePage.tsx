@@ -24,10 +24,13 @@ const coverState = (c: NonNullable<HomeDevice['cover']>) =>
 const watts = (w: number | null) => (w === null ? null : w >= 1000 ? `${(w / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(w)} W`);
 
 /** Schlichte Karte: Überschrift einheitlich klein und grau, Zustand zeigen die Symbole */
-function HomeCard({ title, children }: { title: string; children: ComponentChildren }) {
+function HomeCard({ title, actions, children }: { title: string; actions?: ComponentChildren; children: ComponentChildren }) {
   return (
     <section class="tile home-card" aria-label={title}>
-      <h2 class="home-card-title">{title}</h2>
+      <header class="home-card-head">
+        <h2 class="home-card-title">{title}</h2>
+        {actions}
+      </header>
       {children}
     </section>
   );
@@ -40,6 +43,7 @@ export function HomePage() {
   const [editing, setEditing] = useState<HomeDevice | 'new' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
+  const [areaError, setAreaError] = useState<{ area: string; text: string } | null>(null);
   const [error, setError] = useState<{ id: number; text: string } | null>(null);
   const devices = state?.data?.devices ?? [];
   const isAdmin = auth.user?.role === 'admin';
@@ -53,6 +57,21 @@ export function HomePage() {
       await api.post(`/api/home/devices/${d.id}/action`, { action });
     } catch (err) {
       setError({ id: d.id, text: err instanceof Error ? err.message : 'Hat nicht geklappt.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const actAll = async (area: string, action: 'on' | 'off') => {
+    const user = auth.user ?? (await ensureLogin());
+    if (!user) return;
+    setBusy(`area:${area}`);
+    setError(null);
+    try {
+      const res = await api.post<{ failed: string[] }>('/api/home/areas/action', { area, action });
+      if (res.failed.length) setAreaError({ area, text: `Nicht erreichbar: ${res.failed.join(', ')}` });
+      else setAreaError(null);
+    } catch (err) {
+      setAreaError({ area, text: err instanceof Error ? err.message : 'Hat nicht geklappt.' });
     } finally {
       setBusy(null);
     }
@@ -155,7 +174,24 @@ export function HomePage() {
         })}
 
         {[...areas].map(([area, list]) => (
-          <HomeCard key={area} title={area}>
+          <HomeCard
+            key={area}
+            title={area}
+            actions={
+              // Nur bei reinen Lampen-Karten: „alle aus“ bei Druckern o. Ä. wäre gefährlich
+              list.length > 1 &&
+              list.every((d) => d.icon === 'lamp') && (
+                <div class="home-all">
+                  <button type="button" class="home-all-button" disabled={busy === `area:${area}`} onClick={() => void actAll(area, 'on')}>
+                    Alle an
+                  </button>
+                  <button type="button" class="home-all-button" disabled={busy === `area:${area}`} onClick={() => void actAll(area, 'off')}>
+                    Alle aus
+                  </button>
+                </div>
+              )
+            }
+          >
             <ul class="home-switches">
               {list.map((d) => (
                 <li key={d.id}>
@@ -179,6 +215,7 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
+            {areaError?.area === area && <p class="tile-warning">{areaError.text}</p>}
           </HomeCard>
         ))}
       </main>

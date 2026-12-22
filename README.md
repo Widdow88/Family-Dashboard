@@ -139,7 +139,8 @@ Personen, die unter „Familie“ → Person → **🏠 Zuhause** freigegeben si
    wird es bis 30 Minuten später nachgeholt.
 
 Schalter und Steckdosen lassen sich in **Bereiche** sortieren (z. B. „Lampen“, „3D-Drucker“, je eine Karte) und
-bekommen ein **Symbol**: Lampe (leuchtet gelb, wenn an) oder Steckdose (leuchtet grün). Die Geräteliste zum Einrichten
+bekommen ein **Symbol**: Lampe (leuchtet gelb, wenn an) oder Steckdose (leuchtet grün). Karten, in denen nur Lampen stehen,
+haben oben **„Alle an“** und **„Alle aus“** (nicht bei Steckdosen, damit z. B. kein Druck abbricht). Die Geräteliste zum Einrichten
 steht unten unter **„Geräte verwalten“**.
 
 Sind die Shellys in ihrer Weboberfläche mit Passwort geschützt, in Unraid `SHELLY_PASSWORD` eintragen

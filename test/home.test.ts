@@ -259,6 +259,17 @@ describe('Seite „Zuhause“', () => {
     );
     expect(lampView).toMatchObject({ area: 'Lampen', icon: 'lamp' });
 
+    // Alle Lampen auf einmal: ein Eintrag im Verlauf; unbekannter Bereich → 404
+    const all = await t.app.inject({ method: 'POST', url: '/api/home/areas/action', headers: { cookie: anna }, payload: { area: 'Lampen', action: 'on' } });
+    expect(all.statusCode).toBe(200);
+    expect(all.json().failed).toEqual([]);
+    expect(plug.calls).toContain('/rpc/Switch.Set?id=0&on=true');
+    expect((await t.app.inject({ method: 'POST', url: '/api/home/areas/action', headers: { cookie: anna }, payload: { area: 'Keller', action: 'on' } })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'POST', url: '/api/home/areas/action', payload: { area: 'Lampen', action: 'on' } })).statusCode).toBe(401);
+    const log = (await t.app.inject({ method: 'GET', url: '/api/audit', headers: { cookie: anna } })).json() as { summary: string }[];
+    expect(log.some((e) => e.summary === 'Anna hat alle Lampen eingeschaltet')).toBe(true);
+    plug.calls.length = 0;
+
     let devices = (t.registry.get('home')?.data as { devices: { name: string; cover: unknown; on: boolean | null }[] }).devices;
     expect(devices.find((d) => d.name === 'Leinwand')?.cover).toEqual({ state: 'open', position: 100 });
 
