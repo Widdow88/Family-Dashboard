@@ -439,3 +439,55 @@ export function tuyaPower(dps: Dps): number | null {
   const p = dps['19'];
   return typeof p === 'number' ? p / 10 : null;
 }
+
+// ---------- Suche im Heimnetz ----------
+
+/** Ist an dieser Adresse der Tuya-Port offen? (kurzer TCP-Verbindungsversuch) */
+function portOpen(host: string, port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = new Socket();
+    const done = (ok: boolean) => {
+      s.destroy();
+      resolve(ok);
+    };
+    s.setTimeout(timeoutMs);
+    s.once('connect', () => done(true));
+    s.once('timeout', () => done(false));
+    s.once('error', () => done(false));
+    s.connect(port, host);
+  });
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i]);
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * Steckdose im Heimnetz finden: alle Adressen mit offenem Tuya-Port suchen, dann bei jeder den Geräteschlüssel
+ * probieren – nur die richtige Steckdose antwortet mit gültigem Status. Kommt ohne Rundruf aus (Docker-Bridge geht).
+ */
+export async function tuyaFind(
+  hosts: string[],
+  cfg: { id: string; key: string; port?: number },
+): Promise<{ host: string; version: TuyaVersion; dps: Dps } | null> {
+  const port = cfg.port ?? 6668;
+  const open = (await mapLimit(hosts, 64, async (h) => ((await portOpen(h, port, 800)) ? h : null))).filter((h): h is string => h !== null);
+  const found = await mapLimit(open, 8, async (host) => {
+    try {
+      return { host, ...(await tuyaDetect({ host, id: cfg.id, key: cfg.key, port: cfg.port })) };
+    } catch {
+      return null;
+    }
+  });
+  return found.find((f) => f !== null) ?? null;
+}

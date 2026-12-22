@@ -4,7 +4,7 @@ import { createCipheriv, createHmac, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { testApp, withFamily } from './helpers.ts';
 import { homeModule, useTuyaTest } from '../server/modules/home/index.ts';
-import { CMD, ecbDecrypt, ecbEncrypt, pack55AA, pack6699, tuyaDetect, tuyaSet, tuyaStatus, unpackFrames } from '../server/modules/home/tuya.ts';
+import { CMD, ecbDecrypt, ecbEncrypt, pack55AA, pack6699, tuyaDetect, tuyaFind, tuyaSet, tuyaStatus, unpackFrames } from '../server/modules/home/tuya.ts';
 import { signRequest } from '../server/modules/home/tuyacloud.ts';
 import type { ModuleContext } from '../server/core/module.ts';
 import type { TuyaVersion } from '../server/modules/home/tuya.ts';
@@ -128,6 +128,17 @@ describe('Tuya lokal', () => {
     }, 20_000);
   }
 
+  it('Suche im Heimnetz: falscher Schlüssel → nicht gefunden', async () => {
+    const dev = fakeTuya('3.3', 'ffffffffffffffff');
+    const port = await dev.start();
+    cleanup.push(dev.close);
+    expect(await tuyaFind(['127.0.0.1'], { id: DEV_ID, key: KEY, port })).toBeNull();
+    const right = fakeTuya('3.5');
+    const port2 = await right.start();
+    cleanup.push(right.close);
+    expect(await tuyaFind(['127.0.0.1'], { id: DEV_ID, key: KEY, port: port2 })).toMatchObject({ host: '127.0.0.1', version: '3.5' });
+  }, 30_000);
+
   it('falscher Schlüssel → verständlicher Fehler', async () => {
     const dev = fakeTuya('3.4', 'ffffffffffffffff');
     const port = await dev.start();
@@ -186,7 +197,7 @@ describe('Tuya auf der Seite „Zuhause“', () => {
 
     const t = await testApp({ modules: [module], env: { TUYA_ACCESS_ID: 'my-access-id', TUYA_ACCESS_SECRET: 'my-secret' } });
     cleanup.unshift(t.close);
-    useTuyaTest(box.ctx!, { port, cloudFetch });
+    useTuyaTest(box.ctx!, { port, cloudFetch, scanHosts: ['127.0.0.2', '127.0.0.1'] });
     const { anna, lena } = await withFamily(t);
 
     expect((await t.app.inject({ method: 'POST', url: '/api/home/tuya/devices', headers: { cookie: lena } })).statusCode).toBe(403);
@@ -194,6 +205,12 @@ describe('Tuya auf der Seite „Zuhause“', () => {
     expect(list.statusCode).toBe(200);
     expect(list.json().devices).toEqual([{ id: DEV_ID, name: 'Kaffeemaschine', product: 'Smart Plug', category: 'cz', online: true, used: false }]);
     expect(list.body).not.toContain(KEY);
+
+    // IP suchen: nur die Adresse mit offenem Port und passendem Schlüssel
+    const find = await t.app.inject({ method: 'POST', url: '/api/home/tuya/find', headers: { cookie: anna }, payload: { tuyaId: DEV_ID } });
+    expect(find.statusCode).toBe(200);
+    expect(find.json()).toMatchObject({ host: '127.0.0.1', version: '3.4' });
+    expect((await t.app.inject({ method: 'POST', url: '/api/home/tuya/find', headers: { cookie: lena }, payload: { tuyaId: DEV_ID } })).statusCode).toBe(403);
 
     const probe = await t.app.inject({
       method: 'POST',

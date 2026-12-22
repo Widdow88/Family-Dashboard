@@ -94,6 +94,22 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
     if (!name.trim() || tuyaList?.some((x) => x.name === name)) setName(d.name.slice(0, 60));
   };
 
+  const [searching, setSearching] = useState(false);
+  const findTuya = async () => {
+    setSearching(true);
+    setError(null);
+    try {
+      const p = await api.post<TuyaProbe & { host: string }>('/api/home/tuya/find', { tuyaId, deviceId: device?.id ?? null });
+      setHost(p.host);
+      setTuyaProbe(p);
+      if (p.switches.length && !p.switches.some((sw) => sw.id === channel)) setChannel(p.switches[0].id);
+    } catch (err) {
+      setError(errorOf(err, 'Die Suche hat nicht geklappt.'));
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const checkTuya = async () => {
     setProbing(true);
     setError(null);
@@ -160,7 +176,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
       onClose={onClose}
       action={{
         label: busy ? 'Sichere …' : 'Sichern',
-        disabled: busy || !name.trim() || !host.trim() || (isTuya && !tuyaId) || (kind === 'cover' && Number(coverPos) > 100),
+        disabled: busy || searching || !name.trim() || !host.trim() || (isTuya && !tuyaId) || (kind === 'cover' && Number(coverPos) > 100),
         onClick: () => void save(),
       }}
     >
@@ -214,11 +230,14 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
           <Group
             footer={
               tuyaId && !host.trim()
-                ? 'Zum Sichern fehlt noch die IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben).'
-                : 'IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben). Die Steckdose muss im selben Netz sein wie der Server.'
+                ? 'Zum Sichern fehlt noch die IP-Adresse der Steckdose: „IP automatisch suchen“ antippen oder selbst eintragen.'
+                : 'Die IP am besten in der Fritz!Box fest vergeben („Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“), sonst kann sie sich ändern.'
             }
           >
             <Field label="Steckdosen-IP" value={host} onInput={(v) => (setHost(v), setTuyaProbe(null))} placeholder="192.168.178.60" />
+            <button type="button" class="row row-button accent" disabled={searching || probing || !tuyaId} onClick={() => void findTuya()}>
+              {searching ? 'Suche im Heimnetz … (bis zu 30 s)' : '🔍 IP automatisch suchen'}
+            </button>
             <button type="button" class="row row-button accent" disabled={probing || !host.trim() || !tuyaId} onClick={() => void checkTuya()}>
               {probing && tuyaList
                 ? 'Prüfe …'

@@ -3,7 +3,7 @@ import type { DashboardModule, ModuleContext } from '../../core/module.ts';
 import { HttpError, badRequest, noContent, notFound, parseId, requireAdmin, requireUser } from '../../core/http.ts';
 import { toLocal } from '../../core/recurrence.ts';
 import { ShellyClient, ShellyError, type CoverState, type ShellyAction, type ShellyFetch, type ShellyStatus } from './shelly.ts';
-import { TuyaError, tuyaDetect, tuyaPower, tuyaSet, tuyaStatus, tuyaSwitches, type TuyaVersion } from './tuya.ts';
+import { TuyaError, tuyaDetect, tuyaFind, tuyaPower, tuyaSet, tuyaStatus, tuyaSwitches, type TuyaVersion } from './tuya.ts';
 import { TuyaCloud, TuyaCloudError, type CloudFetch, type TuyaCloudDevice } from './tuyacloud.ts';
 
 /**
@@ -90,8 +90,8 @@ export function useShellyFetch(ctx: ModuleContext, fetchFn: ShellyFetch): void {
 }
 
 /** Für Tests: Tuya-Port und Cloud-Transport */
-const tuyaHooks = new WeakMap<ModuleContext, { port?: number; cloudFetch?: CloudFetch }>();
-export function useTuyaTest(ctx: ModuleContext, hooks: { port?: number; cloudFetch?: CloudFetch }): void {
+const tuyaHooks = new WeakMap<ModuleContext, { port?: number; cloudFetch?: CloudFetch; scanHosts?: string[] }>();
+export function useTuyaTest(ctx: ModuleContext, hooks: { port?: number; cloudFetch?: CloudFetch; scanHosts?: string[] }): void {
   tuyaHooks.set(ctx, hooks);
   cloudCache.delete(ctx);
 }
@@ -433,6 +433,32 @@ async function tuyaSetup(ctx: ModuleContext, tuyaId: string, host: string) {
   }
 }
 
+/**
+ * Wo suchen? Die /24-Netze der bekannten Geräte im Heimnetz (Shellys, Fronius, Klingel, Kamera),
+ * sonst das übliche Fritz!Box-Netz 192.168.178.x. Adressen anderer eingerichteter Geräte werden übersprungen.
+ */
+function scanHosts(ctx: ModuleContext, exceptId: number | null): string[] {
+  const own = tuyaHooks.get(ctx)?.scanHosts;
+  if (own) return own;
+  const list = rows(ctx);
+  const known = [
+    ...list.flatMap((r) => [r.host, r.sensor_host]),
+    ctx.config.energy.froniusHost,
+    ctx.config.doorbell.url.replace(/^https?:\/\//, ''),
+    ctx.config.doorbell.camera.host.replace(/^https?:\/\//, ''),
+  ];
+  const nets = new Set<string>();
+  for (const h of known) {
+    const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}(?::\d+)?(?:\/|$)/.exec(h ?? '');
+    if (m && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(m[1] + '.')) nets.add(m[1]);
+  }
+  if (!nets.size) nets.add('192.168.178');
+  const taken = new Set(list.filter((r) => r.id !== exceptId).map((r) => r.host));
+  const out: string[] = [];
+  for (const net of [...nets].slice(0, 4)) for (let i = 1; i < 255; i++) if (!taken.has(`${net}.${i}`)) out.push(`${net}.${i}`);
+  return out;
+}
+
 function routes(app: FastifyInstance, ctx: ModuleContext): void {
   const refreshSoon = () => {
     void ctx.refresh();
@@ -510,6 +536,26 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
     if (!HOST.test(host)) throw badRequest('Bitte die IP-Adresse der Steckdose angeben, z. B. 192.168.178.60.');
     const found = await tuyaSetup(ctx, tuyaId, host);
     return { version: found.version, switches: tuyaSwitches(found.dps), power: tuyaPower(found.dps) };
+  });
+
+  /** Tuya: Steckdose im Heimnetz suchen (offener Tuya-Port + passender Schlüssel) → IP */
+  app.post('/api/home/tuya/find', async (req) => {
+    requireAdmin(req);
+    const b = (req.body ?? {}) as { tuyaId?: unknown; deviceId?: unknown };
+    const tuyaId = String(b.tuyaId ?? '').trim();
+    if (!TUYA_ID.test(tuyaId)) throw badRequest('Bitte die Tuya-Steckdose aus der Liste wählen.');
+    let dev = (await cloudDevices(ctx)).find((d) => d.id === tuyaId);
+    if (!dev) dev = (await cloudDevices(ctx, true)).find((d) => d.id === tuyaId);
+    if (!dev) throw badRequest('Diese Steckdose ist im Tuya-Konto nicht (mehr) zu finden.');
+    const exceptId = typeof b.deviceId === 'number' ? b.deviceId : null;
+    const found = await tuyaFind(scanHosts(ctx, exceptId), { id: tuyaId, key: dev.key, port: tuyaHooks.get(ctx)?.port });
+    if (!found) {
+      throw new HttpError(
+        404,
+        'Steckdose im Heimnetz nicht gefunden. Ist sie eingesteckt und im WLAN (in der Tuya-App „online“)? Hält Home Assistant sie lokal verbunden, antwortet sie nicht.',
+      );
+    }
+    return { host: found.host, version: found.version, switches: tuyaSwitches(found.dps), power: tuyaPower(found.dps) };
   });
 
   const tuyaFields = async (d: DeviceInput) => {

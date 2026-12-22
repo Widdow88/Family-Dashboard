@@ -152,7 +152,8 @@ Sind die Shellys in ihrer Weboberfläche mit Passwort geschützt, in Unraid `SHE
    `TUYA_ACCESS_SECRET` eintragen (`TUYA_REGION` = `eu`, solange es Central Europe ist).
 4. Den Steckdosen in der Fritz!Box eine **feste IP** geben.
 5. „Zuhause“ → **Gerät hinzufügen** → Art „Schalter“ → Gerät **Tuya** → **Tuya-Geräte laden**, Steckdose wählen,
-   IP eintragen → **Steckdose prüfen** → Sichern.
+   **🔍 IP automatisch suchen** (sucht im Heimnetz nach offenen Tuya-Ports und probiert den Schlüssel; dauert bis
+   zu 30 s) oder die IP selbst eintragen → **Steckdose prüfen** → Sichern.
 
 Die Schlüssel bleiben im Server und gehen nie an den Browser. Die Cloud wird nur beim Einrichten gefragt; läuft
 der kostenlose Testzeitraum des Tuya-Projekts ab, schalten die Steckdosen trotzdem weiter. Wird eine Steckdose
