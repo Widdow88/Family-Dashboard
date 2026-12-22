@@ -186,9 +186,9 @@ zeigt sie eine zufällige Auswahl aus dem ganzen Ordner.
 
 Das Dashboard liest alle Unterordner (Ordnername = Album, Aufnahmetag aus den EXIF-Daten, sonst Dateidatum), überspringt die
 Synology-Vorschauordner `@eaDir` und liest alle 30 Minuten neu ein (nach Mitternacht kommen die Fotos des neuen Tages). Angezeigt werden JPG, PNG und WebP.
-HEIC-Fotos vom iPhone zeigen nicht alle Geräte an – in der iPhone-Einstellung „Fotos → Auf Mac oder PC
-übertragen: Automatisch“ bzw. beim Hochladen mit Synology Photos als JPG speichern. Ohne eingebundenen
-Ordner erscheint keine Fotos-Kachel.
+**HEIC-Fotos vom iPhone** (z. B. per Synology-Photos-App gesichert) zeigt das Dashboard über die JPEG-Vorschau,
+die Synology Photos in `@eaDir` anlegt – das klappt auf jedem Gerät. HEIC-Fotos ohne solche Vorschau (Ordner nicht in
+Synology Photos) werden übersprungen. Ohne eingebundenen Ordner erscheint keine Fotos-Kachel.
 
 **Termine (TimeTree):** E-Mail und Passwort des TimeTree-Kontos eintragen. Die Kachel zeigt die
 nächsten 14 Tage aus allen aktiven Kalendern (oder nur die bei „TimeTree: Kalender“ genannten), nur

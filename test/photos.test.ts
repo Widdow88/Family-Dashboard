@@ -16,13 +16,22 @@ writeFileSync(join(root, 'familie.png'), 'png-daten');
 writeFileSync(join(root, 'leer.jpg'), '');
 writeFileSync(join(root, '.thumbnails', 'x.jpg'), 'thumb');
 writeFileSync(join(root, '@eaDir', 'y.jpg'), 'synology');
+// iPhone-Foto (HEIC) mit JPEG-Vorschau der Synology; eins ohne Vorschau wird übersprungen
+mkdirSync(join(root, 'iPhone'));
+writeFileSync(join(root, 'iPhone', 'IMG_1234.HEIC'), 'heic-daten Exif 2024:12:22 10:00:00');
+writeFileSync(join(root, 'iPhone', 'IMG_9999.HEIC'), 'heic-ohne-vorschau');
+mkdirSync(join(root, 'iPhone', '@eaDir', 'IMG_1234.HEIC'), { recursive: true });
+writeFileSync(join(root, 'iPhone', '@eaDir', 'IMG_1234.HEIC', 'SYNOPHOTO_THUMB_XL.jpg'), 'vorschau-jpeg');
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('Fotos', () => {
   it('findet Bilder, überspringt Videos, leere und versteckte Dateien', async () => {
     const photos = await scanPhotos(root);
-    expect(photos.map((p) => p.album).sort()).toEqual(['', 'Urlaub Gardasee 2025']);
+    expect(photos.map((p) => p.album).sort()).toEqual(['', 'Urlaub Gardasee 2025', 'iPhone']);
+    const heic = photos.find((p) => p.album === 'iPhone')!;
+    expect(heic).toMatchObject({ type: 'image/jpeg', date: '2024-12-22' });
+    expect(heic.path).toContain('SYNOPHOTO_THUMB_XL.jpg');
     expect(photos.every((p) => /^[0-9a-f]{20}$/.test(p.id))).toBe(true);
   });
 
@@ -36,7 +45,7 @@ describe('Fotos', () => {
   it('liefert nur eingelesene Fotos aus – ohne Pfade preiszugeben', async () => {
     const t = await testApp({ modules: [photosModule], env: { PHOTOS_DIR: root } });
     const state = (await t.app.inject({ url: '/api/modules/photos' })).json();
-    expect(state.data.count).toBe(2);
+    expect(state.data.count).toBe(3);
     expect(JSON.stringify(state)).not.toContain(root);
 
     const slide = state.data.slides.find((s: { album: string }) => s.album === 'Urlaub Gardasee 2025');

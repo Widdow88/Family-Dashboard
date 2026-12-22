@@ -39,6 +39,19 @@ const TYPES: Record<string, string> = {
   '.gif': 'image/gif',
   '.avif': 'image/avif',
 };
+/** iPhone-Fotos (HEIC) können Browser meist nicht zeigen: dann die JPEG-Vorschau, die die Synology anlegt */
+const HEIC = new Set(['.heic', '.heif']);
+const SYNO_THUMBS = ['SYNOPHOTO_THUMB_XL.jpg', 'SYNOPHOTO_THUMB_L.jpg'];
+
+async function synologyPreview(dir: string, name: string): Promise<string | null> {
+  for (const thumb of SYNO_THUMBS) {
+    const p = join(dir, '@eaDir', name, thumb);
+    const info = await stat(p).catch(() => null);
+    if (info?.isFile() && info.size > 0) return p;
+  }
+  return null;
+}
+
 const MAX_FILES = 50_000;
 const MAX_DEPTH = 8;
 const SLIDES = 120;
@@ -63,7 +76,7 @@ async function photoDate(path: string, size: number, mtime: Date, type: string, 
   const cached = dateCache.get(key);
   if (cached) return cached;
   let date = todayIn(timeZone, mtime);
-  if (type === 'image/jpeg') {
+  if (type === 'image/jpeg' || type === 'image/heic') {
     const file = await open(path, 'r').catch(() => null);
     if (file) {
       try {
@@ -100,8 +113,13 @@ export async function scanPhotos(root: string, timeZone = 'Europe/Berlin'): Prom
       const full = join(dir, entry.name);
       if (entry.isDirectory()) await walk(full, depth + 1);
       else if (entry.isFile()) {
-        const type = TYPES[extname(entry.name).toLowerCase()];
+        const ext = extname(entry.name).toLowerCase();
+        const heic = HEIC.has(ext);
+        const type = heic ? 'image/heic' : TYPES[ext];
         if (!type) continue;
+        // HEIC nur mit JPEG-Vorschau der Synology (Synology Photos legt sie beim Einlesen an)
+        const preview = heic ? await synologyPreview(dir, entry.name) : null;
+        if (heic && !preview) continue;
         const rel = relative(root, full);
         const info = await stat(full).catch(() => null);
         if (!info || info.size === 0) continue;
@@ -109,9 +127,10 @@ export async function scanPhotos(root: string, timeZone = 'Europe/Berlin'): Prom
         found.push({
           id: createHash('sha1').update(rel).digest('hex').slice(0, 20),
           album: folder === '.' ? '' : basename(folder.split(sep).join('/')),
+          // Aufnahmetag aus dem Original (HEIC enthält ebenfalls EXIF), ausgeliefert wird ggf. die Vorschau
           date: await photoDate(full, info.size, info.mtime, type, timeZone),
-          path: full,
-          type,
+          path: preview ?? full,
+          type: preview ? 'image/jpeg' : type,
         });
         if (found.length >= MAX_FILES) return;
       }
