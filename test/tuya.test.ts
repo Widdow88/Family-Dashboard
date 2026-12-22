@@ -166,7 +166,11 @@ describe('Tuya auf der Seite „Zuhause“', () => {
       return Response.json({
         success: true,
         result: {
-          devices: [{ id: DEV_ID, name: 'Kaffeemaschine', local_key: KEY, product_name: 'Smart Plug', category: 'cz', online: true }],
+          devices: [
+            { id: DEV_ID, name: 'Kaffeemaschine', local_key: KEY, product_name: 'Smart Plug', category: 'cz', online: true },
+            // Rauchmelder: nichts zu schalten → nicht in der Auswahl
+            { id: 'bf0000000000smoke1', name: 'Rauchmelder EG', local_key: 'aaaaaaaaaaaaaaaa', product_name: 'Smoke', category: 'ywbj', online: true },
+          ],
           has_more: false,
         },
       });

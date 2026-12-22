@@ -391,6 +391,12 @@ function validDevice(body: unknown): DeviceInput {
 /** Geräteschlüssel nie in den Verlauf (der Verlauf ist im Dashboard sichtbar) */
 const withoutKey = (r: Row) => ({ ...r, tuya_key: r.tuya_key ? '•••' : null });
 
+/**
+ * Tuya-Kategorien ohne Schalter (Melder, Sensoren, Kameras, Schlösser, Gateways) – meist batteriebetrieben oder
+ * nicht lokal erreichbar, deshalb nicht zur Auswahl. Unbekannte Kategorien bleiben in der Liste.
+ */
+const NOT_SWITCHABLE = new Set(['ywbj', 'rqbj', 'cobj', 'co2bj', 'sj', 'sos', 'mcs', 'pir', 'wsdcg', 'ldcg', 'hjjcy', 'pm25', 'sp', 'ms', 'jtmspro', 'wg2', 'wfcon', 'zigbee']);
+
 const TUYA_ID = /^[A-Za-z0-9]{10,32}$/;
 
 /** Tuya-Cloud nur zum Einrichten: Geräteliste mit Schlüsseln, 10 min im Speicher */
@@ -488,7 +494,7 @@ function routes(app: FastifyInstance, ctx: ModuleContext): void {
   app.post('/api/home/tuya/devices', async (req) => {
     requireAdmin(req);
     const used = new Set(rows(ctx).map((r) => r.tuya_id).filter(Boolean));
-    const list = await cloudDevices(ctx, true);
+    const list = (await cloudDevices(ctx, true)).filter((d) => !d.category || !NOT_SWITCHABLE.has(d.category));
     return {
       devices: list.map((d) => ({ id: d.id, name: d.name, product: d.product, category: d.category, online: d.online, used: used.has(d.id) })),
     };

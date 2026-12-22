@@ -27,6 +27,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
   const [driver, setDriver] = useState<Driver>(device?.driver ?? 'shelly');
   const [tuyaId, setTuyaId] = useState(device?.tuyaId ?? '');
   const [tuyaList, setTuyaList] = useState<TuyaCloudDevice[] | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [tuyaProbe, setTuyaProbe] = useState<TuyaProbe | null>(null);
   const [host, setHost] = useState(device?.host ?? '');
   const [channel, setChannel] = useState(device?.channel ?? 0);
@@ -77,6 +78,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
     try {
       const res = await api.post<{ devices: TuyaCloudDevice[] }>('/api/home/tuya/devices', {});
       setTuyaList(res.devices);
+      setListOpen(true);
       if (!res.devices.length) setError('Im Tuya-Konto sind keine Geräte. Ist die Tuya-App im Entwicklerprojekt verknüpft?');
     } catch (err) {
       setError(errorOf(err, 'Die Tuya-Geräte ließen sich nicht laden.'));
@@ -88,6 +90,7 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
   const pickTuya = (d: TuyaCloudDevice) => {
     setTuyaId(d.id);
     setTuyaProbe(null);
+    setListOpen(false);
     if (!name.trim() || tuyaList?.some((x) => x.name === name)) setName(d.name.slice(0, 60));
   };
 
@@ -177,28 +180,44 @@ export function HomeDeviceSheet({ device, onClose }: { device: HomeDevice | null
       {isTuya && (
         <>
           <Group footer="Die Liste kommt aus deinem Tuya-Entwicklerkonto (nur zum Einrichten). Geschaltet wird danach direkt im Heimnetz.">
-            {tuyaList?.map((d) => (
-              <button type="button" key={d.id} class="row row-button home-pick" onClick={() => pickTuya(d)}>
-                <span class="home-pick-name">
-                  {d.id === tuyaId ? '✓ ' : ''}
-                  {d.name}
-                </span>
-                <span class="home-pick-sub">
-                  {[d.product, d.used && d.id !== device?.tuyaId ? 'schon eingerichtet' : '', d.online === false ? 'offline' : ''].filter(Boolean).join(' · ')}
-                </span>
-              </button>
-            ))}
+            {tuyaList
+              ?.filter((d) => listOpen || !tuyaId || d.id === tuyaId)
+              .map((d) => (
+                <button type="button" key={d.id} class="row row-button home-pick" onClick={() => pickTuya(d)}>
+                  <span class="home-pick-name">
+                    {d.id === tuyaId ? '✓ ' : ''}
+                    {d.name}
+                  </span>
+                  <span class="home-pick-sub">
+                    {[d.product, d.used && d.id !== device?.tuyaId ? 'schon eingerichtet' : '', d.online === false ? 'offline' : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </button>
+              ))}
             {!tuyaList && tuyaId && (
               <div class="row">
                 <span class="row-label">Tuya-ID</span>
                 <span class="home-pick-sub">{tuyaId}</span>
               </div>
             )}
-            <button type="button" class="row row-button accent" disabled={probing} onClick={() => void loadTuya()}>
-              {probing && !tuyaList ? 'Lade …' : tuyaList ? 'Liste neu laden' : 'Tuya-Geräte laden'}
-            </button>
+            {tuyaList && tuyaId && !listOpen ? (
+              <button type="button" class="row row-button accent" onClick={() => setListOpen(true)}>
+                Andere Steckdose wählen
+              </button>
+            ) : (
+              <button type="button" class="row row-button accent" disabled={probing} onClick={() => void loadTuya()}>
+                {probing && !tuyaList ? 'Lade …' : tuyaList ? 'Liste neu laden' : 'Tuya-Geräte laden'}
+              </button>
+            )}
           </Group>
-          <Group footer="IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben). Die Steckdose muss im selben Netz sein wie der Server.">
+          <Group
+            footer={
+              tuyaId && !host.trim()
+                ? 'Zum Sichern fehlt noch die IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben).'
+                : 'IP-Adresse der Steckdose (Fritz!Box → Heimnetz → Netzwerk, dort fest vergeben). Die Steckdose muss im selben Netz sein wie der Server.'
+            }
+          >
             <Field label="Steckdosen-IP" value={host} onInput={(v) => (setHost(v), setTuyaProbe(null))} placeholder="192.168.178.60" />
             <button type="button" class="row row-button accent" disabled={probing || !host.trim() || !tuyaId} onClick={() => void checkTuya()}>
               {probing && tuyaList
