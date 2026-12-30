@@ -268,3 +268,32 @@ export interface ShellyProbe {
     inputs: { id: number; on: boolean }[];
   };
 }
+
+/** Hausgerät über Home Connect (nur lesen) */
+export interface Appliance {
+  id: string;
+  name: string;
+  kind: 'washer' | 'dryer' | 'washerdryer' | 'dishwasher' | 'oven' | 'hob' | 'other';
+  brand: string;
+  state: 'off' | 'ready' | 'delayed' | 'run' | 'pause' | 'finished' | 'error' | 'action';
+  program: string | null;
+  /** Voraussichtlich fertig (ISO) */
+  finishAt: string | null;
+  progress: number | null;
+  /** Backofen: eingestellte und aktuelle Temperatur (°C) */
+  temperature: number | null;
+  cavity: number | null;
+  finishedAt: string | null;
+  door: 'open' | 'closed' | null;
+}
+
+export interface AppliancesData {
+  linked: boolean;
+  appliances: Appliance[];
+}
+
+export type ApplianceLink =
+  | { state: 'linked' }
+  | { state: 'none'; error: string | null }
+  | { state: 'failed'; error: string }
+  | { state: 'pending'; userCode: string; url: string; expiresAt: string };

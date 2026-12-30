@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
 import { useModule, useStore } from '../lib/store.tsx';
-import type { HomeData, HomeDevice } from '../lib/types.ts';
+import type { AppliancesData, HomeData, HomeDevice } from '../lib/types.ts';
+import { ApplianceList, HomeConnectSheet } from '../components/Appliances.tsx';
 import type { ComponentChildren } from 'preact';
 import { GarageIcon, LampIcon, PlugIcon, ScreenIcon } from '../components/HomeIcons.tsx';
 import { Group } from '../components/Form.tsx';
@@ -39,6 +40,8 @@ function HomeCard({ title, actions, children }: { title: string; actions?: Compo
 /** Seite „Zuhause“: Garagentor, Leinwand, Schalter. Schalten braucht eine Anmeldung, Geräte pflegen nur Admins. */
 export function HomePage() {
   const state = useModule<HomeData>('home');
+  const appliances = useModule<AppliancesData>('appliances');
+  const [linking, setLinking] = useState(false);
   const { auth, ensureLogin } = useStore();
   const [editing, setEditing] = useState<HomeDevice | 'new' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,6 +78,10 @@ export function HomePage() {
     } finally {
       setBusy(null);
     }
+  };
+  const unlink = async () => {
+    if (!confirm('Verbindung zu Home Connect trennen? Die Hausgeräte verschwinden dann aus dem Dashboard.')) return;
+    await api.del('/api/appliances/link').catch(() => {});
   };
   const isBusy = (d: HomeDevice, action?: Action) => (action ? busy === `${d.id}:${action}` : busy?.startsWith(`${d.id}:`) === true);
   const errorFor = (d: HomeDevice) => (error?.id === d.id ? error.text : !d.online ? (d.error ?? 'Nicht erreichbar.') : d.error);
@@ -173,6 +180,13 @@ export function HomePage() {
           );
         })}
 
+        {appliances?.data?.linked && appliances.data.appliances.length > 0 && (
+          <HomeCard title="Hausgeräte">
+            <ApplianceList appliances={appliances.data.appliances} />
+            {appliances.status === 'error' && <p class="tile-warning">{appliances.message}</p>}
+          </HomeCard>
+        )}
+
         {[...areas].map(([area, list]) => (
           <HomeCard
             key={area}
@@ -232,6 +246,20 @@ export function HomePage() {
               </span>
             </button>
           </Group>
+          {manage && appliances && appliances.status !== 'unconfigured' && (
+            <Group footer="Hausgeräte von Bosch und Siemens (Waschmaschine, Backofen, Kochfeld). Nur anzeigen, nicht steuern.">
+              {appliances.data?.linked ? (
+                <button type="button" class="row row-button" onClick={() => void unlink()}>
+                  <span>Home Connect</span>
+                  <span class="muted">verbunden · Trennen</span>
+                </button>
+              ) : (
+                <button type="button" class="row row-button accent" onClick={() => setLinking(true)}>
+                  Mit Home Connect verbinden
+                </button>
+              )}
+            </Group>
+          )}
           {manage && (
             <Group footer="Shellys und Tuya-Steckdosen im Heimnetz. Ist ein Shelly mit Passwort geschützt, in Unraid SHELLY_PASSWORD eintragen.">
               {devices.map((d) => (
@@ -254,6 +282,7 @@ export function HomePage() {
         </div>
       )}
 
+      {linking && <HomeConnectSheet onClose={() => setLinking(false)} />}
       {editing && (
         <HomeDeviceSheet
           device={editing === 'new' ? null : editing}

@@ -165,6 +165,23 @@ der kostenlose Testzeitraum des Tuya-Projekts ab, schalten die Steckdosen trotzd
 in der App neu gekoppelt, ändert sich ihr Schlüssel: dann im Dashboard das Gerät öffnen und erneut sichern.
 Tuya-Steckdosen werden alle 10 Sekunden abgefragt (sie vertragen nur wenige Verbindungen gleichzeitig).
 
+**Hausgeräte (Bosch, Siemens über Home Connect):** Die Kachel „Hausgeräte“ zeigt immer alle Geräte aus der
+Home-Connect-App: ausgeschaltet grau, sonst Programm, Restzeit („noch 1:12 h · fertig um 14:35“), beim Backofen
+die Temperatur. Steuern lässt sich nichts (Backofen und Kochfeld aus der Ferne wären zu gefährlich).
+1. Geräte in der **Home-Connect-App** einrichten (2,4-GHz-WLAN).
+2. Auf [developer.home-connect.com](https://developer.home-connect.com) mit demselben Konto registrieren →
+   **Register Application**: Application ID beliebig, **OAuth Flow „Device Flow“** (lässt sich später nicht ändern),
+   „Home Connect User Account for Testing“ = E-Mail der Home-Connect-App, „Success Redirect“ z. B. die Adresse
+   für unterwegs. Bei „Advanced“ alles aus lassen (vor allem „One Time Token Mode“).
+3. **Client ID** und **Client Secret** in der Unraid-Vorlage bei „Home Connect“ eintragen.
+4. Im Dashboard als Elternteil in der Kachel **„Mit Home Connect verbinden“** antippen (oder „Zuhause“ → „Geräte
+   verwalten“), auf „Bei Home Connect bestätigen“ tippen und den Code bestätigen. Neue Anwendungen brauchen
+   manchmal bis zu 30 Minuten, bis das klappt.
+
+Der Zustand kommt live über den Ereignis-Strom von Home Connect, abgefragt wird nur beim Verbinden (Home Connect
+erlaubt 1000 Abrufe am Tag). Unter „Benachrichtigungen“: **🧺 Wäsche fertig** (und eine Stunde später noch einmal,
+wenn die Tür nicht geöffnet wurde) und **🔥 Backofen** (vorgeheizt, Zeit abgelaufen).
+
 **Eigene Ansicht:** Angemeldet oben rechts auf den eigenen Kreis tippen → „Ansicht anpassen“. Dort die
 Kacheln mit ↑/↓ sortieren und mit dem Schalter ausblenden. Die Ansicht gilt für diese Person auf allen
 Geräten, auf denen sie angemeldet ist; ohne Anmeldung (z. B. Wand-Tablet) gilt die Standardansicht.

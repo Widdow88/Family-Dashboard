@@ -78,6 +78,13 @@ export interface Config {
     /** Rechenzentrum: eu (Standard), weu, us, eus, cn, in */
     region: string;
   };
+  /** Home Connect (Bosch/Siemens-Hausgeräte): Anwendung aus developer.home-connect.com, Device Flow */
+  homeConnect: {
+    clientId: string;
+    clientSecret: string;
+    /** Adresse der Schnittstelle (nur für Tests änderbar) */
+    apiUrl: string;
+  };
   shelly: {
     /** Benutzer für Gen1-Shellys (Gen2+ nutzen immer „admin“) */
     user: string;
@@ -198,6 +205,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       accessId: (env.TUYA_ACCESS_ID || '').trim(),
       accessSecret: (env.TUYA_ACCESS_SECRET || '').trim(),
       region: (env.TUYA_REGION || 'eu').trim(),
+    },
+    homeConnect: {
+      clientId: (env.HOMECONNECT_CLIENT_ID || '').trim(),
+      clientSecret: (env.HOMECONNECT_CLIENT_SECRET || '').trim(),
+      apiUrl: (env.HOMECONNECT_API_URL || 'https://api.home-connect.com').trim().replace(/\/+$/, ''),
     },
     shelly: {
       user: (env.SHELLY_USER || 'admin').trim(),

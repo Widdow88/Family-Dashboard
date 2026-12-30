@@ -62,3 +62,46 @@ export function ScreenIcon({ down }: { down: boolean }) {
     </svg>
   );
 }
+
+type ApplianceLook = 'off' | 'on' | 'run' | 'done' | 'warn';
+
+/** Waschmaschine: läuft = Trommel dreht sich (blau), fertig = grün, aus = grau */
+export function WasherIcon({ look }: { look: ApplianceLook }) {
+  return (
+    <svg {...base} width={48} height={48} class={`home-icon appliance washer ${look}`}>
+      <rect x="7" y="5" width="26" height="30" rx="4" class="body" />
+      <path d="M7 11.5h26" class="line" />
+      <circle cx="12" cy="8.3" r="0.9" class="dot" />
+      <circle cx="20" cy="23" r="8" class="door" />
+      <path d="M15.5 24.5c1.6-1.6 3.4-1.6 4.5 0s2.9 1.6 4.5 0" class="drum" />
+    </svg>
+  );
+}
+
+/** Backofen: heizt = orange leuchtend, aus = grau */
+export function OvenIcon({ look }: { look: ApplianceLook }) {
+  return (
+    <svg {...base} width={48} height={48} class={`home-icon appliance oven ${look}`}>
+      {look === 'run' && <circle cx="20" cy="24" r="12" class="glow" />}
+      <rect x="5" y="6" width="30" height="28" rx="4" class="body" />
+      <path d="M5 12.5h30" class="line" />
+      <circle cx="11" cy="9.3" r="1" class="dot" />
+      <circle cx="16" cy="9.3" r="1" class="dot" />
+      <rect x="10" y="17" width="20" height="12" rx="2" class="window" />
+      <path d="M14 15h12" class="handle" />
+    </svg>
+  );
+}
+
+/** Kochfeld: an = Kochzonen leuchten orange, aus = grau */
+export function HobIcon({ look }: { look: ApplianceLook }) {
+  return (
+    <svg {...base} width={48} height={48} class={`home-icon appliance hob ${look}`}>
+      <rect x="4" y="8" width="32" height="24" rx="4" class="body" />
+      <circle cx="13" cy="16" r="4" class="zone" />
+      <circle cx="27" cy="16" r="3" class="zone" />
+      <circle cx="13" cy="25.5" r="3" class="zone" />
+      <circle cx="27" cy="25.5" r="4" class="zone" />
+    </svg>
+  );
+}

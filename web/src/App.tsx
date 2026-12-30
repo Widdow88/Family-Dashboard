@@ -19,6 +19,7 @@ import { TodosTile } from './tiles/TodosTile.tsx';
 import { NotesTile } from './tiles/NotesTile.tsx';
 import { EnergyTile } from './tiles/EnergyTile.tsx';
 import { DoorbellTile } from './tiles/DoorbellTile.tsx';
+import { AppliancesTile } from './tiles/AppliancesTile.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { FamilyPage } from './pages/FamilyPage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
@@ -39,6 +40,7 @@ const TILES: Record<string, () => preact.JSX.Element | null> = {
   quote: QuoteTile,
   photos: PhotosTile,
   doorbell: DoorbellTile,
+  appliances: AppliancesTile,
 };
 
 function useHashRoute(): string {

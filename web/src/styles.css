@@ -2364,3 +2364,123 @@ button:disabled {
 .home-all-button:disabled {
   opacity: 0.45;
 }
+
+/* ---------- Hausgeräte (Home Connect) ---------- */
+.appliances {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.appliance-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.appliance-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.appliance-name {
+  font-size: 1.05rem;
+}
+
+.appliance-status {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.appliance-status.off {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.appliance-status.done {
+  color: var(--green);
+}
+
+.appliance-status.warn {
+  color: var(--orange);
+}
+
+.appliance-detail {
+  color: var(--text-2);
+  font-size: 0.95rem;
+}
+
+.appliance-progress {
+  height: 4px;
+  margin-top: 0.4rem;
+  border-radius: 2px;
+  background: var(--fill, rgba(127, 127, 127, 0.25));
+  overflow: hidden;
+}
+
+.appliance-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--blue);
+  transition: width 0.6s;
+}
+
+.home-icon.appliance {
+  color: var(--text-3);
+}
+.home-icon.appliance .dot {
+  fill: currentColor;
+  stroke: none;
+}
+.home-icon.appliance.on {
+  color: var(--text-2);
+}
+.home-icon.appliance.run {
+  color: var(--blue);
+}
+.home-icon.appliance.done {
+  color: var(--green);
+}
+.home-icon.appliance.warn {
+  color: var(--orange);
+}
+.home-icon.washer .door {
+  fill: currentColor;
+  fill-opacity: 0.1;
+}
+.home-icon.washer.run .drum {
+  transform-origin: 20px 23px;
+  animation: washer-spin 1.6s linear infinite;
+}
+@keyframes washer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.home-icon.oven.run,
+.home-icon.hob.run {
+  color: var(--orange);
+}
+.home-icon.oven .glow {
+  fill: var(--orange);
+}
+.home-icon.oven.run .window {
+  fill: var(--orange);
+  fill-opacity: 0.35;
+}
+.home-icon.hob.run .zone {
+  fill: var(--orange);
+  fill-opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-icon.washer.run .drum {
+    animation: none;
+  }
+}
+

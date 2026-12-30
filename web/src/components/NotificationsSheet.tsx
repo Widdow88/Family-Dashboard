@@ -6,7 +6,7 @@ import { Sheet } from './Sheet.tsx';
 import { ErrorText, Field, Group, Toggle } from './Form.tsx';
 
 type Kind = 'waste' | 'birthdays' | 'calendar' | 'todos';
-type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean }; garage: { enabled: boolean }; ntfy: { enabled: boolean } };
+type Rules = Record<Kind, { enabled: boolean; time: string }> & { doorbell: { enabled: boolean }; garage: { enabled: boolean }; laundry: { enabled: boolean }; oven: { enabled: boolean }; ntfy: { enabled: boolean } };
 interface Settings {
   server: string;
   topic: string;
@@ -15,6 +15,9 @@ interface Settings {
   doorbell: boolean;
   /** Garagentor mit „abends automatisch schließen“ eingerichtet? */
   garage: boolean;
+  /** Hausgeräte: Waschmaschine & Co. bzw. Backofen über Home Connect vorhanden? */
+  laundry: boolean;
+  oven: boolean;
   /** Mitteilungen in der App: Schlüssel fürs Abo, Anzahl der Geräte dieser Person */
   push: { publicKey: string; devices: number };
 }
@@ -129,6 +132,8 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
   const setNtfy = (enabled: boolean) => rules && setRules({ ...rules, ntfy: { enabled } });
   const setDoorbell = (enabled: boolean) => rules && setRules({ ...rules, doorbell: { enabled } });
   const setGarage = (enabled: boolean) => rules && setRules({ ...rules, garage: { enabled } });
+  const setLaundry = (enabled: boolean) => rules && setRules({ ...rules, laundry: { enabled } });
+  const setOven = (enabled: boolean) => rules && setRules({ ...rules, oven: { enabled } });
   const update = (kind: Kind, change: Partial<Rules[Kind]>) => rules && setRules({ ...rules, [kind]: { ...rules[kind], ...change } });
   const customServer = settings && settings.server !== 'https://ntfy.sh';
 
@@ -197,6 +202,18 @@ export function NotificationsSheet({ onClose }: { onClose: () => void }) {
       {rules && settings?.garage && (
         <Group footer="Wenn das Garagentor abends noch offen war und automatisch geschlossen wurde – oder sich nicht schließen ließ.">
           <Toggle label="🚗 Garagentor" checked={rules.garage?.enabled ?? false} onChange={setGarage} />
+        </Group>
+      )}
+
+      {rules && settings?.laundry && (
+        <Group footer="Wenn die Waschmaschine fertig ist – und noch einmal, wenn die Wäsche nach einer Stunde noch drin liegt.">
+          <Toggle label="🧺 Wäsche fertig" checked={rules.laundry?.enabled ?? false} onChange={setLaundry} />
+        </Group>
+      )}
+
+      {rules && settings?.oven && (
+        <Group footer="Wenn der Backofen vorgeheizt ist und wenn die eingestellte Zeit abgelaufen ist.">
+          <Toggle label="🔥 Backofen" checked={rules.oven?.enabled ?? false} onChange={setOven} />
         </Group>
       )}
 

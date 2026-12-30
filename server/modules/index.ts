@@ -13,6 +13,7 @@ import { wasteModule } from './waste/index.ts';
 import { photosModule } from './photos/index.ts';
 import { doorbellModule } from './doorbell/index.ts';
 import { homeModule } from './home/index.ts';
+import { appliancesModule } from './appliances/index.ts';
 
 /** Alle verfügbaren Module. Reihenfolge = Standard-Reihenfolge der Kacheln. */
 export const allModules: DashboardModule<any>[] = [
@@ -21,6 +22,7 @@ export const allModules: DashboardModule<any>[] = [
   bringModule,
   wasteModule,
   doorbellModule,
+  appliancesModule,
   energyModule,
   todosModule,
   schoolModule,

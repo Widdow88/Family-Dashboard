@@ -16,6 +16,7 @@ import type { CalendarData } from '../modules/calendar/index.ts';
 import { ALL_DAY_TIME, parseReminders, type TodosData } from '../modules/todos/index.ts';
 import type { RingEvent } from '../modules/doorbell/index.ts';
 import type { GarageEvent } from '../modules/home/index.ts';
+import type { ApplianceEvent, AppliancesData } from '../modules/appliances/index.ts';
 
 /**
  * Erinnerungen aufs Handy über ntfy (App für iPhone/Android, kein Konto nötig).
@@ -36,6 +37,10 @@ export type Rules = Record<ReminderKind, Rule> & {
   doorbell: { enabled: boolean };
   /** Garagentor: Meldung, wenn es abends automatisch geschlossen wurde (oder nicht ging) */
   garage: { enabled: boolean };
+  /** Hausgeräte (Home Connect): Wäsche/Geschirr fertig, Wäsche liegt noch drin */
+  laundry: { enabled: boolean };
+  /** Backofen: vorgeheizt, Zeit abgelaufen */
+  oven: { enabled: boolean };
   /** Auch an die ntfy-App schicken (zusätzlich zu Mitteilungen in der Dashboard-App) */
   ntfy: { enabled: boolean };
 };
@@ -47,6 +52,8 @@ export const DEFAULT_RULES: Rules = {
   todos: { enabled: false, time: '07:00' },
   doorbell: { enabled: false },
   garage: { enabled: false },
+  laundry: { enabled: false },
+  oven: { enabled: false },
   ntfy: { enabled: true },
 };
 
@@ -131,6 +138,8 @@ export function parseRules(raw: string | null): Rules {
     ...Object.fromEntries(KINDS.map((k) => [k, { ...DEFAULT_RULES[k], ...(stored[k] ?? {}) }])),
     doorbell: { enabled: stored.doorbell?.enabled === true },
     garage: { enabled: stored.garage?.enabled === true },
+    laundry: { enabled: stored.laundry?.enabled === true },
+    oven: { enabled: stored.oven?.enabled === true },
     // Wer ntfy schon nutzt, behält es; abschalten nur ausdrücklich
     ntfy: { enabled: stored.ntfy?.enabled !== false },
   } as Rules;
@@ -149,6 +158,8 @@ function validRules(body: unknown): Rules {
   const door = (b.doorbell ?? {}) as Record<string, unknown>;
   rules.doorbell = { enabled: door.enabled === true };
   rules.garage = { enabled: ((b.garage ?? {}) as Record<string, unknown>).enabled === true };
+  rules.laundry = { enabled: ((b.laundry ?? {}) as Record<string, unknown>).enabled === true };
+  rules.oven = { enabled: ((b.oven ?? {}) as Record<string, unknown>).enabled === true };
   rules.ntfy = { enabled: ((b.ntfy ?? {}) as Record<string, unknown>).enabled !== false };
   return rules;
 }
@@ -368,6 +379,8 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   const doorbellReady = () => registry.get('doorbell') !== undefined && registry.get('doorbell')?.status !== 'unconfigured';
   const garageReady = () =>
     registry.get('home') !== undefined && !!db.prepare("SELECT 1 FROM home_devices WHERE kind = 'garage' AND auto_close IS NOT NULL").get();
+  /** Welche Hausgeräte gibt es? Danach richten sich die Schalter „Wäsche fertig“ und „Backofen“ */
+  const applianceKinds = () => new Set((registry.get('appliances')?.data as AppliancesData | null | undefined)?.appliances.map((a) => a.kind) ?? []);
   const homeAllowed = (userId: number) => !!db.prepare("SELECT 1 FROM users WHERE id = ? AND (role = 'admin' OR home_access = 1)").get(userId);
   const view = (row: SettingsRow) => ({
     server: config.notify.ntfyUrl,
@@ -377,6 +390,9 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     doorbell: doorbellReady(),
     /** Gibt es ein Garagentor, das abends automatisch schließt? */
     garage: garageReady() && homeAllowed(row.user_id),
+    /** Hausgeräte: Waschmaschine & Co. bzw. Backofen vorhanden? */
+    laundry: ['washer', 'dryer', 'washerdryer', 'dishwasher'].some((k) => applianceKinds().has(k as never)),
+    oven: applianceKinds().has('oven'),
     /** Mitteilungen in der Dashboard-App: Schlüssel fürs Abo und wie viele Geräte der Person sie bekommen */
     push: { publicKey: vapidKeys().publicKey, devices: subsOf(row.user_id).length },
   });
@@ -563,6 +579,21 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
   const garageListener = (e: GarageEvent) => void onGarage(e);
   opts.bus?.on('garage', garageListener);
 
+  /** Hausgeräte: an alle, die „Wäsche fertig“ bzw. „Backofen“ eingeschaltet haben */
+  async function onAppliance(e: ApplianceEvent): Promise<void> {
+    const rows = db.prepare('SELECT * FROM notification_settings').all() as unknown as SettingsRow[];
+    const msg: Message = { title: e.title, message: e.message, tags: [e.rule === 'oven' ? 'fire' : 'basket'] };
+    for (const row of rows.filter((r) => parseRules(r.rules)[e.rule].enabled)) {
+      try {
+        await deliver(row.user_id, msg, { tag: `appliance-${e.id}`, url: '/' });
+      } catch (err) {
+        log.warn({ user: row.user_id, err: err instanceof Error ? err.message : String(err) }, 'Hausgeräte-Nachricht nicht verschickt');
+      }
+    }
+  }
+  const applianceListener = (e: ApplianceEvent) => void onAppliance(e);
+  opts.bus?.on('appliance', applianceListener);
+
   let running = false;
   const timer = setInterval(() => {
     if (running) return;
@@ -576,7 +607,8 @@ export function registerNotifications(app: FastifyInstance, opts: NotifyOptions)
     clearInterval(timer);
     opts.bus?.off('doorbell', ringListener);
     opts.bus?.off('garage', garageListener);
+    opts.bus?.off('appliance', applianceListener);
   });
 
-  return { tick, onRing, onGarage };
+  return { tick, onRing, onGarage, onAppliance };
 }
