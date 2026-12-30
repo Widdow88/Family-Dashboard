@@ -3,7 +3,11 @@ import { api } from '../lib/api.ts';
 import { useModule, useStore } from '../lib/store.tsx';
 import type { AppliancesData, HomeData, HomeDevice } from '../lib/types.ts';
 import { ApplianceList, HomeConnectSheet } from '../components/Appliances.tsx';
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
+import { visibleTiles } from '../lib/layout.ts';
+import { LayoutSheet } from '../components/LayoutSheet.tsx';
+
+type Card = { key: string; title: string; node: JSX.Element };
 import { GarageIcon, LampIcon, PlugIcon, ScreenIcon } from '../components/HomeIcons.tsx';
 import { Group } from '../components/Form.tsx';
 import { HomeDeviceSheet } from '../components/HomeDeviceSheet.tsx';
@@ -42,7 +46,8 @@ export function HomePage() {
   const state = useModule<HomeData>('home');
   const appliances = useModule<AppliancesData>('appliances');
   const [linking, setLinking] = useState(false);
-  const { auth, ensureLogin } = useStore();
+  const [arranging, setArranging] = useState(false);
+  const { auth, ensureLogin, saveLayout } = useStore();
   const [editing, setEditing] = useState<HomeDevice | 'new' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
@@ -96,100 +101,109 @@ export function HomePage() {
     areas.set(key, [...(areas.get(key) ?? []), d]);
   }
 
-  if (!state) {
-    return <p class="page-note">{auth.user ? 'Die Seite „Zuhause“ ist für dich nicht freigegeben.' : 'Bitte anmelden, um „Zuhause“ zu sehen.'}</p>;
-  }
-
-  return (
-    <>
-      {state?.data && !devices.length && (
-        <p class="page-note">{isAdmin ? 'Noch keine Geräte. Unten „Geräte verwalten“ → „Gerät hinzufügen“.' : 'Noch keine Geräte eingerichtet.'}</p>
-      )}
-      <main class="grid">
-        {garages.map((d) => {
-          const open = d.garage === 'open';
-          const closed = d.garage === 'closed';
-          return (
-            <HomeCard key={d.id} title={d.name}>
-              <div class="home-hero">
-                <GarageIcon state={d.garage} />
-                <div>
-                  <div class="home-status">{open ? 'Offen' : closed ? 'Geschlossen' : d.online ? 'Unbekannt' : '–'}</div>
-                  {d.autoClose && <div class="home-sub">Schließt um {d.autoClose} Uhr automatisch</div>}
-                </div>
+  /** Karten der Seite (Schlüssel für die eigene Ansicht: device:<id>, area:<Name>, appliances) */
+  const cards: Card[] = [
+    ...garages.map((d): Card => {
+      const open = d.garage === 'open';
+      const closed = d.garage === 'closed';
+      return {
+        key: `device:${d.id}`,
+        title: d.name,
+        node: (
+          <HomeCard key={`device:${d.id}`} title={d.name}>
+            <div class="home-hero">
+              <GarageIcon state={d.garage} />
+              <div>
+                <div class="home-status">{open ? 'Offen' : closed ? 'Geschlossen' : d.online ? 'Unbekannt' : '–'}</div>
+                {d.autoClose && <div class="home-sub">Schließt um {d.autoClose} Uhr automatisch</div>}
               </div>
-              <div class="home-actions">
-                <button type="button" class="home-button" disabled={isBusy(d) || !d.online} onClick={() => void act(d, closed ? 'open' : 'close')}>
-                  {isBusy(d) ? '…' : closed ? 'Öffnen' : open ? 'Schließen' : 'Tor bewegen'}
-                </button>
+            </div>
+            <div class="home-actions">
+              <button type="button" class="home-button" disabled={isBusy(d) || !d.online} onClick={() => void act(d, closed ? 'open' : 'close')}>
+                {isBusy(d) ? '…' : closed ? 'Öffnen' : open ? 'Schließen' : 'Tor bewegen'}
+              </button>
+            </div>
+            {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
+          </HomeCard>
+        ),
+      };
+    }),
+    ...covers.map((d): Card => {
+      const cs = d.cover ? coverState(d.cover) : null;
+      const down = cs === 'closed' || cs === 'closing' || (cs === 'stopped' && (d.cover?.position ?? 100) < 90);
+      return {
+        key: `device:${d.id}`,
+        title: d.name,
+        node: (
+          <HomeCard key={`device:${d.id}`} title={d.name}>
+            <div class="home-hero">
+              <ScreenIcon down={down} />
+              <div>
+                <div class="home-status">{d.cover ? COVER_TEXT[coverState(d.cover)] : '–'}</div>
+                {d.cover && coverState(d.cover) === 'stopped' && d.cover.position !== null && <div class="home-sub">{d.cover.position} %</div>}
               </div>
-              {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
-            </HomeCard>
-          );
-        })}
-
-        {covers.map((d) => {
-          const cs = d.cover ? coverState(d.cover) : null;
-          const down = cs === 'closed' || cs === 'closing' || (cs === 'stopped' && (d.cover?.position ?? 100) < 90);
-          return (
-            <HomeCard key={d.id} title={d.name}>
-              <div class="home-hero">
-                <ScreenIcon down={down} />
-                <div>
-                  <div class="home-status">{d.cover ? COVER_TEXT[coverState(d.cover)] : '–'}</div>
-                  {d.cover && coverState(d.cover) === 'stopped' && d.cover.position !== null && <div class="home-sub">{d.cover.position} %</div>}
-                </div>
-              </div>
-              <div class="home-actions">
-                <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'open')} aria-label={`${d.name} hoch`}>
-                  ▲ Hoch
-                </button>
+            </div>
+            <div class="home-actions">
+              <button type="button" class="home-button" disabled={!d.online || isBusy(d)} onClick={() => void act(d, 'open')} aria-label={`${d.name} hoch`}>
+                ▲ Hoch
+              </button>
+              <button
+                type="button"
+                class="home-button"
+                disabled={!d.online || isBusy(d, 'stop')}
+                onClick={() => void act(d, 'stop')}
+                aria-label={`${d.name} anhalten`}
+              >
+                ■ Stopp
+              </button>
+              {d.coverPosition !== null ? (
                 <button
                   type="button"
                   class="home-button"
-                  disabled={!d.online || isBusy(d, 'stop')}
-                  onClick={() => void act(d, 'stop')}
-                  aria-label={`${d.name} anhalten`}
+                  disabled={!d.online || isBusy(d)}
+                  onClick={() => void act(d, 'position')}
+                  aria-label={`${d.name} runter auf ${d.coverPosition} %`}
                 >
-                  ■ Stopp
+                  ▼ {d.coverPosition} %
                 </button>
-                {d.coverPosition !== null ? (
-                  <button
-                    type="button"
-                    class="home-button"
-                    disabled={!d.online || isBusy(d)}
-                    onClick={() => void act(d, 'position')}
-                    aria-label={`${d.name} runter auf ${d.coverPosition} %`}
-                  >
-                    ▼ {d.coverPosition} %
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    class="home-button"
-                    disabled={!d.online || isBusy(d)}
-                    onClick={() => void act(d, 'close')}
-                    aria-label={`${d.name} runter`}
-                  >
-                    ▼ Runter
-                  </button>
-                )}
-              </div>
-              {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
-            </HomeCard>
-          );
-        })}
-
-        {appliances?.data?.linked && appliances.data.appliances.length > 0 && (
-          <HomeCard title="Hausgeräte">
-            <ApplianceList appliances={appliances.data.appliances} />
-            {appliances.status === 'error' && <p class="tile-warning">{appliances.message}</p>}
+              ) : (
+                <button
+                  type="button"
+                  class="home-button"
+                  disabled={!d.online || isBusy(d)}
+                  onClick={() => void act(d, 'close')}
+                  aria-label={`${d.name} runter`}
+                >
+                  ▼ Runter
+                </button>
+              )}
+            </div>
+            {errorFor(d) && <p class="tile-warning">{errorFor(d)}</p>}
           </HomeCard>
-        )}
-
-        {[...areas].map(([area, list]) => (
+        ),
+      };
+    }),
+    ...(appliances?.data?.linked && appliances.data.appliances.length > 0
+      ? [
+          {
+            key: 'appliances',
+            title: 'Hausgeräte',
+            node: (
+              <HomeCard key="appliances" title="Hausgeräte">
+                <ApplianceList appliances={appliances.data.appliances} />
+                {appliances.status === 'error' && <p class="tile-warning">{appliances.message}</p>}
+              </HomeCard>
+            ),
+          },
+        ]
+      : []),
+    ...[...areas].map(
+      ([area, list]): Card => ({
+        key: `area:${area}`,
+        title: area,
+        node: (
           <HomeCard
-            key={area}
+            key={`area:${area}`}
             title={area}
             actions={
               // Nur bei reinen Lampen-Karten: „alle aus“ bei Druckern o. Ä. wäre gefährlich
@@ -231,10 +245,39 @@ export function HomePage() {
             </ul>
             {areaError?.area === area && <p class="tile-warning">{areaError.text}</p>}
           </HomeCard>
-        ))}
-      </main>
+        ),
+      }),
+    ),
+  ];
+  const homeLayout = auth.layout?.home ?? null;
+  const shown = visibleTiles(
+    cards.map((c) => c.key),
+    homeLayout,
+  ).map((k) => cards.find((c) => c.key === k)!);
+
+  if (!state) {
+    return <p class="page-note">{auth.user ? 'Die Seite „Zuhause“ ist für dich nicht freigegeben.' : 'Bitte anmelden, um „Zuhause“ zu sehen.'}</p>;
+  }
+
+  return (
+    <>
+      {state?.data && !devices.length && (
+        <p class="page-note">{isAdmin ? 'Noch keine Geräte. Unten „Geräte verwalten“ → „Gerät hinzufügen“.' : 'Noch keine Geräte eingerichtet.'}</p>
+      )}
+      <main class="grid">{shown.map((c) => c.node)}</main>
 
       {state?.status === 'error' && <p class="page-note">{state.message}</p>}
+
+      {auth.user && cards.length > 1 && (
+        <div class="page home-admin">
+          <Group>
+            <button type="button" class="row row-button" onClick={() => setArranging(true)}>
+              <span>Ansicht anpassen</span>
+              <span class="muted">›</span>
+            </button>
+          </Group>
+        </div>
+      )}
 
       {isAdmin && (
         <div class="page home-admin">
@@ -282,6 +325,15 @@ export function HomePage() {
         </div>
       )}
 
+      {arranging && (
+        <LayoutSheet
+          items={cards.map((c) => ({ id: c.key, title: c.title }))}
+          current={auth.layout?.home ?? null}
+          onSave={(home) => saveLayout({ order: auth.layout?.order ?? [], hidden: auth.layout?.hidden ?? [], home })}
+          intro="Reihenfolge der Karten auf „Zuhause“ mit ↑ und ↓ ändern, Karten mit dem Schalter ein- oder ausblenden. Gilt für dich auf allen Geräten."
+          onClose={() => setArranging(false)}
+        />
+      )}
       {linking && <HomeConnectSheet onClose={() => setLinking(false)} />}
       {editing && (
         <HomeDeviceSheet

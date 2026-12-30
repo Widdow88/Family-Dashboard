@@ -52,6 +52,8 @@ interface UserRow {
 export interface Layout {
   order: string[];
   hidden: string[];
+  /** Eigene Ansicht der Seite „Zuhause“ (Karten: device:<id>, area:<Name>, appliances) */
+  home?: { order: string[]; hidden: string[] } | null;
 }
 
 const MODULE_ID = /^[a-z0-9-]{1,40}$/;
@@ -74,7 +76,17 @@ function validLayout(body: unknown): Layout {
     }
     return [...new Set(v as string[])];
   };
-  return { order: list(b.order), hidden: list(b.hidden) };
+  const order = list(b.order);
+  const hidden = list(b.hidden);
+  if (b.home === undefined || b.home === null) return { order, hidden };
+  const h = b.home as Record<string, unknown>;
+  const cards = (v: unknown) => {
+    if (!Array.isArray(v) || v.length > 200 || !v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 80)) {
+      throw badRequest('Ungültige Ansicht.');
+    }
+    return [...new Set(v as string[])];
+  };
+  return { order, hidden, home: { order: cards(h.order), hidden: cards(h.hidden) } };
 }
 
 function toPublic(row: UserRow): SessionUser {

@@ -165,6 +165,9 @@ der kostenlose Testzeitraum des Tuya-Projekts ab, schalten die Steckdosen trotzd
 in der App neu gekoppelt, ändert sich ihr Schlüssel: dann im Dashboard das Gerät öffnen und erneut sichern.
 Tuya-Steckdosen werden alle 10 Sekunden abgefragt (sie vertragen nur wenige Verbindungen gleichzeitig).
 
+**„Zuhause“ anpassen:** Angemeldet unten auf „Zuhause“ → **„Ansicht anpassen“**: Karten mit ↑/↓ sortieren und ausblenden,
+genau wie auf der Übersicht. Gilt für die Person auf allen Geräten.
+
 **Hausgeräte (Bosch, Siemens über Home Connect):** Die Kachel „Hausgeräte“ zeigt immer alle Geräte aus der
 Home-Connect-App: ausgeschaltet grau, sonst Programm, Restzeit („noch 1:12 h · fertig um 14:35“), beim Backofen
 die Temperatur. Steuern lässt sich nichts (Backofen und Kochfeld aus der Ferne wären zu gefährlich).

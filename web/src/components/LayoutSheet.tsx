@@ -4,19 +4,38 @@ import { arrange, move } from '../lib/layout.ts';
 import { Sheet } from './Sheet.tsx';
 import { ErrorText, Group } from './Form.tsx';
 
+type Part = { order: string[]; hidden: string[] };
+
+interface Props {
+  onClose: () => void;
+  /** Andere Liste als die Kacheln der Übersicht (z. B. Karten auf „Zuhause“) */
+  items?: { id: string; title: string }[];
+  current?: Part | null;
+  onSave?: (part: Part | null) => Promise<void>;
+  intro?: string;
+}
+
 /** „Ansicht anpassen“: Kacheln mit ↑/↓ sortieren und ein- oder ausblenden. Gilt für den angemeldeten Benutzer. */
-export function LayoutSheet({ onClose }: { onClose: () => void }) {
+export function LayoutSheet({ onClose, items, current, onSave, intro }: Props) {
   const { auth, modules, defaultOrder, saveLayout } = useStore();
-  const [list, setList] = useState(() => arrange(defaultOrder, auth.layout));
-  const [hidden, setHidden] = useState(() => new Set(auth.layout?.hidden ?? []));
+  const ids = items ? items.map((i) => i.id) : defaultOrder;
+  const part = items ? (current ?? null) : auth.layout;
+  const titleOf = (id: string) => (items ? items.find((i) => i.id === id)?.title : modules[id]?.title) ?? id;
+  const [list, setList] = useState(() => arrange(ids, part));
+  const [hidden, setHidden] = useState(() => new Set(part?.hidden ?? []));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (layout: Parameters<typeof saveLayout>[0]) => {
+  const run = async (next: Part | null) => {
     setBusy(true);
     setError(null);
     try {
-      await saveLayout(layout);
+      // Übersicht speichern, ohne die Ansicht von „Zuhause“ zu verlieren (und umgekehrt)
+      if (onSave) await onSave(next);
+      else {
+        const home = auth.layout?.home ?? null;
+        await saveLayout(next ? { ...next, home } : home ? { order: [], hidden: [], home } : null);
+      }
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Speichern hat nicht geklappt.');
@@ -38,12 +57,12 @@ export function LayoutSheet({ onClose }: { onClose: () => void }) {
       action={{ label: 'Sichern', disabled: busy, onClick: () => void run({ order: list, hidden: [...hidden] }) }}
     >
       <p class="sheet-intro">
-        Reihenfolge mit ↑ und ↓ ändern, Kacheln mit dem Schalter ein- oder ausblenden. Die Ansicht gilt für dich auf
-        allen Geräten, auf denen du angemeldet bist.
+        {intro ??
+          'Reihenfolge mit ↑ und ↓ ändern, Kacheln mit dem Schalter ein- oder ausblenden. Die Ansicht gilt für dich auf allen Geräten, auf denen du angemeldet bist.'}
       </p>
       <Group>
         {list.map((id, i) => {
-          const title = modules[id]?.title ?? id;
+          const title = titleOf(id);
           const visible = !hidden.has(id);
           return (
             <div class={`row layout-row${visible ? '' : ' layout-hidden'}`} key={id}>

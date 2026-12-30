@@ -2,6 +2,8 @@
 export interface Layout {
   order: string[];
   hidden: string[];
+  /** Eigene Ansicht der Seite „Zuhause“ (Karten: device:<id>, area:<Name>, appliances) */
+  home?: { order: string[]; hidden: string[] } | null;
 }
 
 /**

@@ -200,6 +200,15 @@ describe('Eigene Ansicht pro Benutzer', () => {
     expect((await state(cookie)).json().layout).toBeNull();
   });
 
+  it('speichert auch die Ansicht von „Zuhause“', async () => {
+    t = await testApp();
+    const cookie = await setupAdmin();
+    const home = { order: ['appliances', 'area:Lampen', 'device:3'], hidden: ['area:3D-Drucker'] };
+    expect((await put(cookie, { order: [], hidden: [], home })).statusCode).toBe(200);
+    expect((await state(cookie)).json().layout).toEqual({ order: [], hidden: [], home });
+    expect((await put(cookie, { order: [], hidden: [], home: { order: ['x'.repeat(81)], hidden: [] } })).statusCode).toBe(400);
+  });
+
   it('nur angemeldet und nur gültige Kachel-Namen', async () => {
     t = await testApp();
     const cookie = await setupAdmin();
