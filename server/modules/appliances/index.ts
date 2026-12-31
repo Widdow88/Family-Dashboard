@@ -28,6 +28,10 @@ export interface Appliance {
   cavity: number | null;
   /** Fertig seit (ISO) */
   finishedAt: string | null;
+  /** Läuft seit (ISO); die Oberfläche zählt hoch, wenn keine Dauer eingestellt ist */
+  startedAt: string | null;
+  /** Kurzzeitwecker des Geräts läuft ab um (ISO) */
+  alarmAt: string | null;
   door: 'open' | 'closed' | null;
 }
 
@@ -62,6 +66,8 @@ interface Device {
   setpoint: number | null;
   cavity: number | null;
   finishedAt: number | null;
+  startedAt: number | null;
+  alarmAt: number | null;
   /** Erinnerung „liegt noch in der Maschine“ schon geschickt / nicht mehr nötig */
   leftDone: boolean;
   lastFinishNotice: number;
@@ -238,6 +244,8 @@ function newDevice(a: { haId: string; name: string; type: string; brand: string;
     setpoint: null,
     cavity: null,
     finishedAt: null,
+    startedAt: null,
+    alarmAt: null,
     leftDone: true,
     lastFinishNotice: 0,
   };
@@ -269,7 +277,7 @@ export function stateOf(d: Device): ApplianceState {
   return d.power && last(d.power) === 'On' ? 'ready' : 'off';
 }
 
-function view(d: Device): Appliance {
+function view(d: Device, nowMs: number): Appliance {
   const state = stateOf(d);
   const active = state === 'run' || state === 'pause' || state === 'delayed' || state === 'finished' || state === 'action';
   const temp = d.kind === 'oven' ? null : temperatureLabel(d.temperatureOption);
@@ -286,6 +294,8 @@ function view(d: Device): Appliance {
     temperature: d.kind === 'oven' && active ? d.setpoint : null,
     cavity: d.kind === 'oven' && state !== 'off' ? d.cavity : null,
     finishedAt: state === 'finished' && d.finishedAt ? new Date(d.finishedAt).toISOString() : null,
+    startedAt: (state === 'run' || state === 'pause') && d.startedAt ? new Date(d.startedAt).toISOString() : null,
+    alarmAt: state !== 'off' && d.alarmAt && d.alarmAt > nowMs ? new Date(d.alarmAt).toISOString() : null,
     door: d.connected ? d.door : null,
   };
 }
@@ -314,6 +324,12 @@ function applyValue(d: Device, v: HcValue, nowMs: number): void {
     case 'BSH.Common.Option.RemainingProgramTime':
     case 'BSH.Common.Option.FinishInRelative':
       if (num !== null) d.finishAt = num > 0 ? nowMs + num * 1000 : null;
+      break;
+    case 'BSH.Common.Option.ElapsedProgramTime':
+      if (num !== null && num >= 0) d.startedAt = nowMs - num * 1000;
+      break;
+    case 'BSH.Common.Setting.AlarmClock':
+      if (num !== null) d.alarmAt = num > 0 ? nowMs + num * 1000 : null;
       break;
     case 'BSH.Common.Option.ProgramProgress':
       if (num !== null) d.progress = num;
@@ -367,6 +383,8 @@ export function handleEvent(ctx: ModuleContext, rt: Runtime, e: HcEvent): 'sync'
     d.finishAt = null;
     d.progress = null;
     d.cavity = null;
+    d.startedAt = null;
+    d.alarmAt = null;
     // Ausgeschaltet: ob die Wäsche raus ist, wissen wir nicht mehr – dann nicht mehr erinnern
     d.leftDone = true;
     return 'refresh';
@@ -405,6 +423,8 @@ export function handleEvent(ctx: ModuleContext, rt: Runtime, e: HcEvent): 'sync'
     if (after !== 'finished') d.finishedAt = null;
     if ((after === 'run' || after === 'delayed') && before !== 'run' && before !== 'pause' && before !== 'delayed') {
       d.finishedAt = null;
+      // Ohne Angabe vom Gerät: ab jetzt hochzählen (ElapsedProgramTime überschreibt das)
+      d.startedAt = after === 'run' ? nowMs : null;
       if (!d.programKey) needProgram = true;
     }
     if (after === 'off' || after === 'ready') {
@@ -413,6 +433,7 @@ export function handleEvent(ctx: ModuleContext, rt: Runtime, e: HcEvent): 'sync'
       d.finishAt = null;
       d.progress = null;
       d.temperatureOption = null;
+      d.startedAt = null;
     }
   }
   return needProgram ? 'program' : 'refresh';
@@ -639,7 +660,9 @@ export const appliancesModule: DashboardModule<AppliancesData> = {
     const rt = runtimeOf(ctx);
     const linked = loadTokens(ctx) !== null;
     if (linked && rt.error && !rt.streaming) throw new ModuleError(rt.error);
-    const appliances = [...rt.devices.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'de')).map(view);
+    const appliances = [...rt.devices.values()]
+      .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'de'))
+      .map((d) => view(d, ctx.now().getTime()));
     return { linked, appliances };
   },
   start: (ctx) => startStream(ctx),

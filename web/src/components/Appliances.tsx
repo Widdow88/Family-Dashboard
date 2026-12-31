@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api.ts';
 import { useNow } from '../lib/store.tsx';
 import type { Appliance, ApplianceLink } from '../lib/types.ts';
-import { formatTime } from '../lib/format.ts';
+import { applianceText } from '../lib/appliances.ts';
 import { HobIcon, OvenIcon, WasherIcon } from './HomeIcons.tsx';
 import { Sheet } from './Sheet.tsx';
 import { ErrorText, Group } from './Form.tsx';
@@ -19,58 +19,6 @@ const LOOK: Record<Appliance['state'], Look> = {
   error: 'warn',
   action: 'warn',
 };
-
-/** „1:12 h“ bzw. „42 Min.“ */
-export function remaining(ms: number): string {
-  const minutes = Math.max(1, Math.round(ms / 60_000));
-  if (minutes < 60) return `${minutes} Min.`;
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} h`;
-}
-
-/** Hauptzeile und Zusatz, z. B. „noch 1:12 h“ / „Baumwolle 40° · fertig um 14:35“ */
-export function applianceText(a: Appliance, now: Date): { status: string; detail: string | null } {
-  const left = a.finishAt ? Date.parse(a.finishAt) - now.getTime() : null;
-  const until = a.finishAt && left !== null && left > 0 ? `fertig um ${formatTime(new Date(a.finishAt))}` : null;
-  const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ') || null;
-  switch (a.state) {
-    case 'off':
-      return { status: 'Aus', detail: null };
-    case 'ready':
-      return { status: a.kind === 'hob' ? 'An' : 'Bereit', detail: a.kind === 'oven' && a.cavity ? `${a.cavity} °C` : null };
-    case 'delayed':
-      return { status: 'Startet später', detail: join(a.program, until) };
-    case 'pause':
-      return { status: 'Pausiert', detail: join(a.program, left !== null && left > 0 ? `noch ${remaining(left)}` : null) };
-    case 'run':
-      if (a.kind === 'oven') {
-        const temp = a.temperature ? `${a.temperature} °C` : 'Heizt';
-        return {
-          status: temp,
-          detail: join(
-            a.program,
-            a.cavity && a.temperature && a.cavity < a.temperature - 5 ? `jetzt ${a.cavity} °C` : null,
-            left !== null && left > 0 ? `noch ${remaining(left)}` : null,
-          ),
-        };
-      }
-      if (a.kind === 'hob') return { status: 'An', detail: a.program };
-      return { status: left !== null && left > 0 ? `noch ${remaining(left)}` : 'Läuft', detail: join(a.program, until) };
-    case 'finished': {
-      const since = a.finishedAt ? Math.floor((now.getTime() - Date.parse(a.finishedAt)) / 60_000) : null;
-      return {
-        status: 'Fertig ✓',
-        detail: join(
-          a.program,
-          since !== null ? (since < 1 ? 'gerade eben' : since < 120 ? `seit ${since} Min.` : `seit ${formatTime(new Date(a.finishedAt!))}`) : null,
-        ),
-      };
-    }
-    case 'error':
-      return { status: 'Störung', detail: 'Bitte am Gerät nachsehen' };
-    case 'action':
-      return { status: 'Bitte nachsehen', detail: a.program };
-  }
-}
 
 function Icon({ a }: { a: Appliance }) {
   const look = LOOK[a.state];

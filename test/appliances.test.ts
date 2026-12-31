@@ -209,7 +209,18 @@ describe('Hausgeräte-Modul', () => {
     hc.emit('EVENT', OVEN, [{ key: 'Cooking.Oven.Event.PreheatFinished', value: 'BSH.Common.EnumType.EventPresentState.Present' }]);
     await until(() => events.length === 2, 'vorgeheizt');
     expect(events[1]).toMatchObject({ rule: 'oven', title: 'Backofen ist vorgeheizt', message: '180 °C erreicht' });
-    expect((await mod()).data.appliances[1]).toMatchObject({ state: 'run', temperature: 180 });
+    expect((await mod()).data.appliances[1]).toMatchObject({ state: 'run', temperature: 180, startedAt: '2026-12-20T10:00:00.000Z', alarmAt: null });
+
+    // Laufzeit (zählt hoch) und Kurzzeitwecker vom Gerät
+    hc.emit('NOTIFY', OVEN, [
+      { key: 'BSH.Common.Option.ElapsedProgramTime', value: 600, unit: 'seconds' },
+      { key: 'BSH.Common.Setting.AlarmClock', value: 300, unit: 'seconds' },
+    ]);
+    const timed = await until(async () => {
+      const o = (await mod()).data.appliances[1];
+      return o.alarmAt ? o : null;
+    }, 'Wecker');
+    expect(timed).toMatchObject({ startedAt: '2026-12-20T09:50:00.000Z', alarmAt: '2026-12-20T10:05:00.000Z', finishAt: null });
 
     // Ausgeschaltet → grau „Aus“
     hc.emit('DISCONNECTED', WASHER, []);

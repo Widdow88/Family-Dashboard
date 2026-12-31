@@ -284,6 +284,10 @@ export interface Appliance {
   temperature: number | null;
   cavity: number | null;
   finishedAt: string | null;
+  /** Läuft seit (ISO) */
+  startedAt: string | null;
+  /** Kurzzeitwecker läuft ab um (ISO) */
+  alarmAt: string | null;
   door: 'open' | 'closed' | null;
 }
 
