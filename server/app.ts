@@ -9,7 +9,7 @@ import type { Db } from './db/database.ts';
 import { AuditLog } from './core/audit.ts';
 import { EventHub } from './core/events.ts';
 import { ModuleRegistry, type DashboardModule } from './core/module.ts';
-import { notFound } from './core/http.ts';
+import { isAllowedHost, notFound } from './core/http.ts';
 import { registerAuth } from './auth/auth.ts';
 import { allModules } from './modules/index.ts';
 import { registerNotifications, type Fetch } from './notifications/index.ts';
@@ -60,10 +60,26 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     return reply.code(status).send({ error: message });
   });
 
+  const publicHost = config.publicUrl ? new URL(config.publicUrl).hostname.toLowerCase() : null;
+  app.addHook('onRequest', async (req, reply) => {
+    if (!isAllowedHost(req.headers.host, publicHost, config.allowedHosts)) {
+      return reply.code(421).send({ error: 'Unbekannte Adresse. Namen im Heimnetz bei ALLOWED_HOSTS eintragen.' });
+    }
+  });
+
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/photos/') && !req.url.startsWith('/api/doorbell/')) reply.header('Cache-Control', 'no-store');
+    // Nicht in fremde Seiten einbetten (Klick-Fallen), nur eigene Skripte, keine fremden Verbindungen
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; " +
+        "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    const route = req.routeOptions.url ?? '';
+    if (route.startsWith('/api/') && !route.startsWith('/api/photos/') && !route.startsWith('/api/doorbell/')) reply.header('Cache-Control', 'no-store');
   });
 
   registerAuth(app, { db, audit, events, now, sessionDays: config.sessionDays, publicUrl: config.publicUrl });

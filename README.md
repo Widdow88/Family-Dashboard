@@ -114,6 +114,11 @@ PIN-Anmeldung**: Nur Geräte, die zuhause einmal freigeschaltet wurden, sehen do
 Ein freigeschaltetes Gerät ist mit der Person angemeldet, die es freigeschaltet hat. Zuhause ändert sich
 nichts: Das Dashboard bleibt dort ohne Anmeldung lesbar. Fehlversuche beim Code werden begrenzt.
 
+**Namen im Heimnetz:** Das Dashboard antwortet nur unter IP-Adressen, Namen wie `tower`, `tower.local`
+oder `tower.fritz.box` und der Adresse für unterwegs. Andere Namen lehnt es ab (Schutz davor, dass eine
+fremde Webseite über DNS-Rebinding mitliest). Wer einen eigenen Namen mit Punkt nutzt, trägt ihn bei
+„Weitere Namen im Heimnetz“ (`ALLOWED_HOSTS`) ein.
+
 **Mitteilungen direkt in der Dashboard-App:** Unter „Benachrichtigungen“ den Schalter „📱 Mitteilungen in dieser
 App“ einschalten. Das geht nur über HTTPS, also über die Adresse für unterwegs. Am iPhone/iPad (ab iOS 16.4)
 zusätzlich nur aus der App auf dem **Home-Bildschirm** (nicht in Safari). Jedes Gerät wird einzeln

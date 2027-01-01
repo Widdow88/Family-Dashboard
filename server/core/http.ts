@@ -48,10 +48,7 @@ export function readCookie(req: FastifyRequest, name: string): string | undefine
 }
 
 export function setCookie(reply: FastifyReply, name: string, value: string, maxAgeSeconds: number, secure = false): void {
-  reply.header(
-    'Set-Cookie',
-    `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`,
-  );
+  reply.header('Set-Cookie', `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`);
 }
 
 /**
@@ -62,7 +59,9 @@ export function setCookie(reply: FastifyReply, name: string, value: string, maxA
 export function isRemoteRequest(req: FastifyRequest, publicHost: string | null): boolean {
   const h = req.headers;
   if (h['x-forwarded-for'] || h['x-real-ip'] || h.forwarded) return true;
-  const host = String(h.host ?? '').toLowerCase().replace(/:\d+$/, '');
+  const host = String(h.host ?? '')
+    .toLowerCase()
+    .replace(/:\d+$/, '');
   return publicHost !== null && host === publicHost;
 }
 
@@ -78,5 +77,30 @@ export function clientIp(req: FastifyRequest): string {
 
 /** Lief die Anfrage beim Absender über https (am Proxy)? */
 export function isHttps(req: FastifyRequest): boolean {
-  return String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https' || req.protocol === 'https';
+  return (
+    String(req.headers['x-forwarded-proto'] ?? '')
+      .split(',')[0]
+      .trim() === 'https' || req.protocol === 'https'
+  );
+}
+
+/** Typische Namen im Heimnetz: ohne Punkt („tower“), *.local, *.lan, *.fritz.box, *.home.arpa, *.internal */
+const LOCAL_NAME = /^(?:[a-z0-9-]+|[a-z0-9.-]+\.(?:local|lan|home|fritz\.box|home\.arpa|internal))$/;
+
+/**
+ * Schutz gegen DNS-Rebinding: Eine fremde Webseite könnte ihren Namen kurz auf die Adresse des
+ * Dashboards zeigen lassen und dann im Browser eines Familienmitglieds alles mitlesen, was im Heimnetz
+ * ohne Anmeldung sichtbar ist. Deshalb nur bekannte Namen zulassen: IP-Adressen, Namen im Heimnetz,
+ * die Adresse für unterwegs und ALLOWED_HOSTS.
+ */
+export function isAllowedHost(hostHeader: string | undefined, publicHost: string | null, extra: string[]): boolean {
+  const raw = String(hostHeader ?? '')
+    .trim()
+    .toLowerCase();
+  if (!raw) return true; // HTTP/1.0 ohne Host (z. B. einfache Prüfprogramme)
+  if (raw.startsWith('[')) return /^\[[0-9a-f:.]+\](?::\d+)?$/.test(raw); // IPv6
+  const host = raw.replace(/:\d+$/, '').replace(/\.$/, '');
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return true;
+  if (host === publicHost || extra.includes(host)) return true;
+  return LOCAL_NAME.test(host);
 }

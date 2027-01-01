@@ -110,6 +110,16 @@ const NOT_PAIRED = 'Dieses Gerät ist für unterwegs nicht freigeschaltet.';
 /** Sitzungen werden bei Nutzung verlängert, höchstens einmal pro Tag. */
 const RENEW_AFTER_MS = 86_400_000;
 
+/** Pfad ohne Prozent-Kodierung, klein geschrieben („/%61pi/x“ → „/api/x“) */
+function decodedPath(url: string): string {
+  const path = url.split('?')[0];
+  try {
+    return decodeURIComponent(path).toLowerCase();
+  } catch {
+    return '/api'; // kaputt kodiert: wie API behandeln (gesperrt)
+  }
+}
+
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const { db, audit, events, now } = opts;
   const sessionMs = opts.sessionDays * 86_400_000;
@@ -156,8 +166,12 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   // Von unterwegs ohne freigeschaltetes Gerät: keine Daten, nur Anmeldeseite und Einlösen eines Codes.
   app.addHook('onRequest', async (req, reply) => {
     if (!req.remote || req.user) return;
-    const path = req.url.split('?')[0];
-    if (!path.startsWith('/api/') || REMOTE_OPEN.has(`${req.method} ${path}`)) return;
+    // Nach der gefundenen Route entscheiden, nicht nach der rohen Adresse: „/%61pi/users“ landet
+    // im Router ebenfalls bei „/api/users“ und darf nicht an der Sperre vorbeikommen.
+    const route = req.routeOptions.url ?? '';
+    if (REMOTE_OPEN.has(`${req.method} ${route}`)) return;
+    // Oberfläche (statische Dateien), aber nichts, was nach /api/ aussieht
+    if ((route === '/*' || route === '/' || route === '') && !decodedPath(req.url).startsWith('/api')) return;
     return reply.code(401).send({ error: NOT_PAIRED });
   });
 

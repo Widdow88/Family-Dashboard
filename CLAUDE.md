@@ -68,6 +68,9 @@ zeigt nur diese Kachel einen Fehler, das restliche Dashboard läuft weiter.
   ohne Sitzung nur `/api/health`, `/api/auth/state`, `/api/remote/redeem`, **keine PIN-Anmeldung, keine Einrichtung**.
   Geräte werden zuhause per Einmal-Code freigeschaltet (8 Zeichen, 10 min, einmalig, nur gehasht gespeichert,
   Fehlversuche begrenzt), Geräteliste mit „Sperren“. Code: `server/auth/remote.ts`.
+  Die Sperre prüft die **gefundene Route** (`req.routeOptions.url`), nicht die rohe Adresse (sonst käme `/%61pi/…` vorbei).
+  Schutz gegen DNS-Rebinding: nur IP-Adressen, Heimnetz-Namen (ohne Punkt, `.local`, `.lan`, `.fritz.box`, `.home.arpa`),
+  `PUBLIC_URL` und `ALLOWED_HOSTS` als Host; sonst 421. Kopfzeilen: CSP (nur eigene Skripte), `X-Frame-Options: DENY`.
 
 ## Design & Bedienung
 

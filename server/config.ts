@@ -14,6 +14,8 @@ export interface Config {
    * Leer = nur im Heimnetz. Von außen gilt: kein Lesen ohne freigeschaltetes Gerät, keine PIN-Anmeldung.
    */
   publicUrl: string;
+  /** Weitere Namen, unter denen das Dashboard im Heimnetz aufgerufen wird (ALLOWED_HOSTS, kommagetrennt) */
+  allowedHosts: string[];
   notify: {
     /** ntfy-Server für Erinnerungen aufs Handy (Standard: öffentlicher Server ntfy.sh) */
     ntfyUrl: string;
@@ -158,6 +160,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ),
     sessionDays: num(env.SESSION_DAYS) ?? 90,
     publicUrl: publicUrl(env.PUBLIC_URL || ''),
+    allowedHosts: (env.ALLOWED_HOSTS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase().replace(/:\d+$/, ''))
+      .filter(Boolean),
     notify: {
       ntfyUrl: (env.NTFY_URL || 'https://ntfy.sh').trim().replace(/\/+$/, ''),
     },

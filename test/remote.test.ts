@@ -71,7 +71,12 @@ describe('Unterwegs-Zugang', () => {
     expect(code.url).toBe(`${PUBLIC}/#/unterwegs?code=${code.code.replace('-', '')}`);
 
     const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-    const redeem = await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy(undefined, { 'user-agent': ua }), payload: { code: code.code.toLowerCase() } });
+    const redeem = await t.app.inject({
+      method: 'POST',
+      url: '/api/remote/redeem',
+      headers: viaProxy(undefined, { 'user-agent': ua }),
+      payload: { code: code.code.toLowerCase() },
+    });
     expect(redeem.statusCode).toBe(200);
     expect(String(redeem.headers['set-cookie'])).toContain('; Secure');
     const phone = cookieFrom(redeem);
@@ -109,13 +114,19 @@ describe('Unterwegs-Zugang', () => {
     const t = await app();
     const { anna } = await withFamily(t);
     for (let i = 0; i < 10; i++) {
-      expect((await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.1'), payload: { code: 'AAAA-AAAA' } })).statusCode).toBe(401);
+      expect(
+        (await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.1'), payload: { code: 'AAAA-AAAA' } })).statusCode,
+      ).toBe(401);
     }
     const code = (await t.app.inject({ method: 'POST', url: '/api/remote/codes', headers: { cookie: anna } })).json();
     // auch der richtige Code wird jetzt von diesem Absender abgewiesen …
-    expect((await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.1'), payload: { code: code.code } })).statusCode).toBe(429);
+    expect(
+      (await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.1'), payload: { code: code.code } })).statusCode,
+    ).toBe(429);
     // … von einem anderen Absender klappt er
-    expect((await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.2'), payload: { code: code.code } })).statusCode).toBe(200);
+    expect(
+      (await t.app.inject({ method: 'POST', url: '/api/remote/redeem', headers: viaProxy('198.51.100.2'), payload: { code: code.code } })).statusCode,
+    ).toBe(200);
   });
 
   it('Hilfsfunktionen', () => {
@@ -214,7 +225,10 @@ describe('Mitteilungen in der App (Web-Push)', () => {
     const claims = JSON.parse(Buffer.from(m[2], 'base64url').toString());
     expect(claims).toMatchObject({ aud: 'https://web.push.apple.com', sub: PUBLIC });
     const pub = Buffer.from(m[4], 'base64url');
-    const key = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') }, format: 'jwk' });
+    const key = createPublicKey({
+      key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') },
+      format: 'jwk',
+    });
     expect(verify('sha256', Buffer.from(`${m[1]}.${m[2]}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[3], 'base64url'))).toBe(true);
     expect(pub.toString('base64url')).toBe(settings.push.publicKey);
 
@@ -228,5 +242,40 @@ describe('Mitteilungen in der App (Web-Push)', () => {
     await t.app.inject({ method: 'POST', url: '/api/me/push', headers: remote, payload: { endpoint: 'https://web.push.apple.com/QAbc', keys } });
     await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: remote });
     expect((await t.app.inject({ method: 'GET', url: '/api/me/notifications', headers: { cookie: anna } })).json().push.devices).toBe(0);
+  });
+});
+
+describe('Sicherheit', () => {
+  it('umgeht die Sperre für unterwegs nicht mit verschlüsselter Adresse', async () => {
+    const t = await app();
+    await withFamily(t);
+    for (const url of ['/api/users', '/%61pi/users', '/%61pi/dashboard', '/%61pi/modules/todos', '/api/%75sers', '/api/audit']) {
+      const r = await t.app.inject({ method: 'GET', url, headers: viaProxy() });
+      expect([r.statusCode, url]).toEqual([401, url]);
+    }
+    // Erlaubtes bleibt erreichbar
+    expect((await t.app.inject({ method: 'GET', url: '/api/auth/state', headers: viaProxy() })).statusCode).toBe(200);
+    expect((await t.app.inject({ method: 'GET', url: '/%61pi/health', headers: viaProxy() })).statusCode).toBe(200);
+  });
+
+  it('lehnt fremde Namen ab (DNS-Rebinding), erlaubt Heimnetz-Namen', async () => {
+    const t = await app({ env: { ALLOWED_HOSTS: 'dashboard.meinnetz.de' } });
+    await withFamily(t);
+    const get = (host: string) => t.app.inject({ method: 'GET', url: '/api/dashboard', headers: { host } });
+    expect((await get('boese-seite.example.com')).statusCode).toBe(421);
+    expect((await get('evil.com:8090')).statusCode).toBe(421);
+    for (const host of ['192.168.178.88:8090', 'localhost:8080', 'tower:8090', 'tower.local', 'tower.fritz.box:8090', '[::1]:8080', 'dashboard.meinnetz.de']) {
+      expect([(await get(host)).statusCode, host]).toEqual([200, host]);
+    }
+    // Adresse für unterwegs geht über den Proxy
+    expect((await t.app.inject({ method: 'GET', url: '/api/auth/state', headers: viaProxy() })).statusCode).toBe(200);
+  });
+
+  it('setzt Schutz-Kopfzeilen', async () => {
+    const t = await app();
+    const r = await t.app.inject({ method: 'GET', url: '/api/health' });
+    expect(r.headers['x-frame-options']).toBe('DENY');
+    expect(r.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(r.headers['cache-control']).toBe('no-store');
   });
 });
